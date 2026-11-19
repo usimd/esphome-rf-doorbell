@@ -268,9 +268,9 @@
 		(thermal_bridge_angle 45)
 		(uuid "8dec5683-3856-4ce6-8774-d97f249e690f")
 	)
-	(model "Y:/01_Cadence_Library/02_PCB_Library/3D/Wio-SX1262.step"
+	(model "${KIPRJMOD}/../lib/Wio-SX1262 file.step"
 		(offset
-			(xyz 0 0 0)
+			(xyz 0 0 0.75)
 		)
 		(scale
 			(xyz 1 1 1)
