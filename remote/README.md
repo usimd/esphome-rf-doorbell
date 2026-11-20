@@ -6,8 +6,10 @@ Remote firmware is not part of this directory yet.
 
 ## PCB
 
-`remote.kicad_sch` / `remote.kicad_pcb`: 2-layer, 34 × 30 mm, AISLER rules (`remote.kicad_dru`).
-The CR2032 holder sits on the bottom side. Wio-SX1262 sits at the antenna end; its U.FL cable goes to a Molex 211140 FPC antenna.
+`remote.kicad_sch` / `remote.kicad_pcb`: 2-layer, 22 × 34 mm, AISLER rules (`remote.kicad_dru`). The assembled fob is about 28 × 66.5 × 16 mm.
+The CR2032 holder sits on the bottom side, rotated 90°. Wio-SX1262 sits at the antenna end; its U.FL cable goes to a Molex 211140 FPC antenna. The J1 ICSP pogo pads are on the right edge. Program the board outside the case.
+PIC pin map: RA0 = MOSI, RA1 = SCK, RA2 = NSS, RA4 = DIO1, RA5 = MISO. RA5 is not the MSSP SDI pin, so firmware must bit-bang MISO reads or run TX-only.
+The board was routed with a deterministic hand-routing script, not an autorouter.
 DRC: 0 errors, 0 unconnected; only silkscreen-over-copper warnings remain.
 
 ## Enclosure
@@ -21,7 +23,7 @@ export_prints(doc)      # writes enclosure/keyfob_*.stl
 ```
 
 - **Model structure:** every dimension lives in the `Params` spreadsheet. `Pebble` (outer egg form) and `Cavity` (the same loft inset by `wall`) are PartDesign lofts. `TopShell`, `BottomShell` and `ButtonCover` are App::Parts, each with a PartDesign body that consumes the masters through SubShapeBinders. `PCBA` is reference only.
-- **Antenna:** the FPC stands on edge and is spring-folded (a sine wave along an arc around the antenna end). It sits in a 0.5 mm slot formed by ribs on both shells.
+- **Antenna:** the FPC stands on edge and is spring-folded (a sine wave along a U path around the antenna end, with short legs down the sides). It sits in a 0.5 mm slot formed by ribs on both shells.
 - **Button cover:** a teardrop-shaped TPU cover over both SW1 and D1. The cover sits in a recess in the top shell, on a 0.8 mm seat ledge. A skirt goes down through the opening, and its 0.3 mm barb snaps under the shell's inner surface. There is no open gap for moisture. A 0.6 mm flex ring lets the plunger press SW1 (0.1 mm pre-travel gap). The cover is thinned to 0.5 mm over the LED so the LED shines through; there is no separate light pipe. Use natural or translucent TPU.
 - **Keyring:** a Ø5.5 hole, with ellipsoid scoops on the top and bottom that thin the tail to a 4.6 mm ring bridge. The tail is solid around them.
 - **Checks:** no shell or cover intersects the PCBA, the antenna or another part. The board is clamped between the support ribs and the clamp ribs. In print orientation, the largest unsupported overhang is the 0.8 mm cover seat ledge. The only bridges are the counterbore and hook-pocket ceilings. The PCB-tab locating posts rise from the floor, and the hook tab merges into the top wall.

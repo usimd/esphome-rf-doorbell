@@ -20,9 +20,13 @@ Thread SED light sleep) are separate follow-up projects.
 - Seeed Wio-SX1262 LoRa module (same radio family as the base board, 868 MHz).
 - CR2032 cell in a Keystone 1060 holder.
 - Button with RC debounce (R2 10k pull-up, R1 1k, C4 100 nF) on RA3/MCLR.
-- SPI: RA0 = SDO, RA1 = SCK, RA2 = SDI (MSSP default pins, verified against
-  Microchip DS40001674F, APFCON reset state), RA4 = radio NSS (GPIO),
-  RA5 = radio DIO1 (TX-done IRQ).
+- SPI: RA0 = SDO, RA1 = SCK (MSSP default pins, verified against
+  Microchip DS40001674F, APFCON reset state), RA2 = radio NSS (GPIO),
+  RA4 = radio DIO1 (TX-done IRQ), RA5 = radio MISO.
+  *Rev. narrow:* the original RA2 = SDI / RA4 = NSS / RA5 = DIO1 mapping
+  forced a trace crossing on the 22 mm board. Radio MISO is therefore on RA5,
+  which is not the MSSP SDI pin: firmware reads it by bit-banging (MSSP
+  disabled around the read) or runs TX-only.
 - ICSP access with JP1 isolating MCLR/VPP from the button network.
 
 The base firmware already reserves packet type `0x01` = open door and has a
@@ -51,7 +55,7 @@ Changes to `remote/remote.kicad_sch`:
 
 | Item | Change | Reason |
 |---|---|---|
-| U1 MISO/MOSI | Radio MISO → MCU SDI (RA2), radio MOSI → MCU SDO (RA0) | Existing schematic swaps them (output-to-output) |
+| U1 MISO/MOSI | Radio MISO → MCU RA5 (bit-banged), radio MOSI → MCU SDO (RA0) | Existing schematic swaps them (output-to-output); RA5 avoids a crossing on the narrow board |
 | U1 footprint | `lib:Wio-SX1262 PCB Package` + local STEP | Footprint missing |
 | U1 RF_SW (pin 1) | Tie to GND | TX-only remote; pin must not float (high = RX path) |
 | U1 BUSY, NRST, ANT | No-connect flags | BUSY handled by firmware delays; NRST has internal pull-up; antenna via module IPEX |
@@ -68,13 +72,17 @@ ERC must report 0 errors; unconnected pins carry explicit no-connect flags.
 
 ## Section 2 — PCB
 
-- 2 layers, 1.6 mm FR4, approx. 34 × 26 mm; outline follows the enclosure's
-  inner contour (rounded), derived from the enclosure parameters.
-- Bottom: only the Keystone 1060 (cell centred under the board).
+- 2 layers, 1.6 mm FR4, 22 × 34 mm (r 3 mm corners, ±1 mm locating bumps on
+  the long sides), about as wide as the battery holder.
+- Bottom: only the Keystone 1060, rotated 90° (tabs toward the board ends).
+  The one-piece clip makes both tabs one net (pads flagged as jumpers). GND
+  vias drop into the cell contact pad.
+- Routing is deterministic (hand-routing script, no autorouter); J1 sits on
+  the right edge beside the Wio module.
 - Top: SW1 at the thumb position with D1 beside it; Wio-SX1262 at the edge
   facing the antenna end with its IPEX connector toward the antenna zone;
   C5 next to Wio VCC; U2 and passives grouped; J1 pogo pads near an edge.
-- No screws through the PCB: it is clamped between shell ribs; two edge notches
+- No screws through the PCB: it is clamped between shell ribs; two edge bumps
   locate it.
 - GND pour on both layers with stitching vias; 0.2 mm signal tracks, wider
   supply tracks.
@@ -87,7 +95,7 @@ ERC must report 0 errors; unconnected pins carry explicit no-connect flags.
 Document `remote/remote.FCStd`, structured as:
 
 - `Params` spreadsheet with aliases driving every dimension (outer length/width/
-  height ≈ 62 × 40 × 15 mm, wall 1.6 mm, clearances, PCB thickness/z,
+  height ≈ 66.5 × 28 × 16 mm, wall 1.6 mm, clearances, PCB thickness/z,
   button/LED positions, antenna bend radius, screw sizes).
 - `PCBA` (App::Part) — KicadStepUp import of `remote.kicad_pcb`, reference only.
 - `Pebble` (PartDesign Body) — master outer form: additive loft through

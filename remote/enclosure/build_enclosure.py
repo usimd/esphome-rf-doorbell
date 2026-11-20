@@ -28,11 +28,11 @@ PARAMS = [
     ('e_t', 6.5, 'top edge rounding depth'),
     ('e_b', 5.5, 'bottom edge rounding depth'),
     ('n', 2.2, 'superellipse exponent of the edge profile'),
-    ('yf', 31.0, 'antenna-end apex'),
-    ('yb', -30.0, 'keyring-end apex'),
-    ('Rf', 21.0, 'antenna-end arc radius'),
-    ('Rb', 12.0, 'keyring-end arc radius'),
-    ('Rs', 40.0, 'side arc radius'),
+    ('yf', 34.5, 'antenna-end apex'),
+    ('yb', -32.0, 'keyring-end apex'),
+    ('Rf', 13.5, 'antenna-end arc radius'),
+    ('Rb', 13.0, 'keyring-end arc radius'),
+    ('Rs', 250.0, 'side arc radius'),
     ('cf', '=yf - Rf', 'antenna-end arc centre y'),
     ('cb', '=yb + Rb', 'keyring-end arc centre y'),
     ('z_split', 0.0, 'parting plane (board top)'),
@@ -58,23 +58,23 @@ PARAMS = [
     ('cov_hinge_d', 7.0, 'flex ring outer diameter'),
     ('cov_win', 0.5, 'cover thickness over the LED'),
     ('cov_win_d', 3.0, 'LED window diameter'),
-    ('screw_y', -18.6, 'M2 closure screw y'),
+    ('screw_y', -20.6, 'M2 closure screw y'),
     ('screw_pilot', 1.6, 'M2 self-tapping pilot hole'),
     ('screw_clear', 2.4, 'M2 clearance hole'),
     ('screw_head', 4.2, 'M2 head counterbore'),
     ('screw_len', 10.0, 'M2 screw length'),
     ('boss_d', 5.0, 'screw boss diameter'),
-    ('ring_y', -24.5, 'keyring hole y'),
+    ('ring_y', -26.5, 'keyring hole y'),
     ('ring_d', 5.5, 'keyring hole diameter'),
     ('ring_bar_t', 2.6, 'ring bridge height above the split (clears the groove)'),
     ('ring_bar_b', 2.0, 'ring bridge depth below the split'),
-    ('scoop_y', -28.5, 'keyring scoop centre y'),
+    ('scoop_y', -30.5, 'keyring scoop centre y'),
     ('scoop_rx', 6.0, 'keyring scoop half width'),
     ('scoop_ry', 7.0, 'keyring scoop half length'),
     ('scoop_rz', 9.0, 'keyring scoop depth radius (must reach past the outer surface)'),
     ('tail_w', 7.0, 'solid tail half width (keeps the scoops out of the cavity)'),
     ('ring_boss', 8.5, 'keyring hole surround diameter'),
-    ('ant_r', 15.5, 'antenna path radius around (0, cf)'),
+    ('ant_r', 8.2, 'antenna U-path radius around (0, cf); straight legs run back towards the PCB'),
     ('ant_a', 1.2, 'antenna spring-fold amplitude'),
     ('ant_per', 4.0, 'antenna spring-fold periods'),
     ('ant_h', 10.0, 'antenna FPC width (stands on edge)'),
@@ -87,10 +87,12 @@ PARAMS = [
     ('ant_rib_h', 2.5, 'antenna slot rib height'),
     ('ant_z0', -6.3, 'antenna lower edge z'),
     ('ant_len', 38.0, 'antenna FPC length'),
-    ('pcb_hw', 17.0, 'PCB half width (KiCad 34 mm)'),
-    ('pcb_hl', 15.0, 'PCB half length (KiCad 30 mm)'),
-    ('bump_y', 8.0, 'PCB side bump y'),
+    ('pcb_hw', 11.0, 'PCB half width (KiCad 22 mm)'),
+    ('pcb_hl', 17.0, 'PCB half length (KiCad 34 mm)'),
+    ('bump_y', 9.0, 'PCB side bump y'),
     ('bump_r', 1.0, 'PCB side bump radius'),
+    ('end_rib_x', 4.6, 'PCB end support/clamp rib x (inboard of the antenna legs)'),
+    ('end_loc_x', 2.5, 'PCB end locating rib x'),
 ]
 # Loft sections: u = normalised distance from z_mid (negative = below).
 SECTIONS = [-1.0, -0.92, -0.75, -0.45, 0.0, 0.45, 0.75, 0.92, 1.0]
@@ -429,22 +431,32 @@ def new_part(doc, name):
 
 # ---------------------------------------------------------------- antenna (spring-folded FPC)
 def antenna_points(ext=0.0):
-    """Spring-folded antenna centre line: sine wave on an arc about (0, cf), length ant_len."""
+    """Spring-folded antenna centre line: U path (semicircle of radius ant_r about (0, cf) plus straight
+    legs back towards the PCB) with a sine fold of amplitude ant_a; legs sized for length ant_len."""
     cf, r0, a, per, L = (pv(k) for k in ('cf', 'ant_r', 'ant_a', 'ant_per', 'ant_len'))
+    V = App.Vector
 
-    def pts(span, n=600):
+    def pts(leg, n=900):
+        arc = math.pi * r0
+        tot = 2 * leg + arc
         out = []
         for i in range(n + 1):
-            t = i / n
-            th = math.radians(90 - span / 2 + span * t)
-            r = r0 + a * math.sin(2 * math.pi * per * t)
-            out.append(App.Vector(r * math.cos(th), cf + r * math.sin(th), 0))
+            s_ = tot * i / n
+            if s_ < leg:                      # right leg, upwards
+                c, nrm = V(r0, cf - leg + s_, 0), V(1, 0, 0)
+            elif s_ <= leg + arc:             # semicircle, right to left
+                th = (s_ - leg) / r0
+                nrm = V(math.cos(th), math.sin(th), 0)
+                c = V(0, cf, 0) + nrm * r0
+            else:                             # left leg, downwards
+                c, nrm = V(-r0, cf - (s_ - leg - arc), 0), V(-1, 0, 0)
+            out.append(c + nrm * (a * math.sin(2 * math.pi * per * i / n)))
         return out
 
     def length(p):
         return sum((p[i + 1] - p[i]).Length for i in range(len(p) - 1))
 
-    lo, hi = 30.0, 179.0
+    lo, hi = 0.0, 20.0
     for _ in range(50):
         mid = (lo + hi) / 2
         if length(pts(mid)) < L:
@@ -477,12 +489,12 @@ def band(p, o1, o2):
 def make_antenna_refs(doc):
     z0, h, slot, rib, rh = (pv(k) for k in ('ant_z0', 'ant_h', 'ant_slot', 'ant_rib', 'ant_rib_h'))
     zb, zt = pv('z_bot'), pv('z_top')
-    path, span = antenna_points()
+    path, leg = antenna_points()
     fpc = band(path, -0.075, 0.075).extrude(App.Vector(0, 0, h))
     fpc.translate(App.Vector(0, 0, z0))
     ant = doc.addObject('Part::Feature', 'Antenna')
     ant.Shape = fpc
-    ant.Label = 'Antenna (Molex 211140, %.0f deg spring fold)' % span
+    ant.Label = 'Antenna (Molex 211140, spring-folded U, legs %.1f mm)' % leg
     walls = Part.makeCompound([band(path, slot / 2, slot / 2 + rib), band(path, -slot / 2 - rib, -slot / 2)])
     lo = walls.extrude(App.Vector(0, 0, (z0 + rh) - (zb - 1)))
     lo.translate(App.Vector(0, 0, zb - 1))
@@ -520,10 +532,10 @@ def make_bottom(doc, peb, cav, ribs_lo):
         box(b, 'Additive', 'LocateBump%s' % n, x0, x1, 'bump_y - rib_w / 2', 'bump_y + rib_w / 2', 'z_bot - 1', 'z_split - 0.2')
         for yy, tag in (('pcb_hl', 'Front'), ('-pcb_hl', 'Rear')):
             sg = 1 if tag == 'Front' else -1
-            xx = '%s6' % ('' if s > 0 else '-')
+            xx = '%send_rib_x' % ('' if s > 0 else '-')
             y0, y1 = ('%s - 0.8' % yy, '%s + 6' % yy) if sg > 0 else ('%s - 6' % yy, '%s + 0.8' % yy)
             box(b, 'Additive', 'SupportEnd%s%s' % (tag, n), '%s - rib_w / 2' % xx, '%s + rib_w / 2' % xx, y0, y1, 'z_bot - 1', '-pcb_t')
-            xx = '%s8' % ('' if s > 0 else '-')
+            xx = '%send_loc_x' % ('' if s > 0 else '-')
             y0, y1 = ('%s + 0.15' % yy, '%s + 6' % yy) if sg > 0 else ('%s - 6' % yy, '%s - 0.15' % yy)
             box(b, 'Additive', 'LocateEnd%s%s' % (tag, n), '%s - rib_w / 2' % xx, '%s + rib_w / 2' % xx, y0, y1, 'z_bot - 1', 'z_split - 0.2')
     cyl(b, 'Additive', 'ScrewBoss', 'boss_d', '0', 'screw_y', 'z_bot - 1', 'z_split')
@@ -552,9 +564,8 @@ def make_top(doc, peb, cav, ribs_hi):
         for yy, tag in (('4', 'A'), ('-4', 'B'), ('11', 'C')):
             x0, x1 = X('pcb_hw - 0.8', 'pcb_hw + 6')
             box(b, 'Additive', 'Clamp%s%s' % (tag, n), x0, x1, '%s - rib_w / 2' % yy, '%s + rib_w / 2' % yy, 'z_split', 'z_top + 1')
-        xx = '%s9' % ('' if s > 0 else '-')
+        xx = '%send_rib_x' % ('' if s > 0 else '-')
         box(b, 'Additive', 'ClampFront%s' % n, '%s - rib_w / 2' % xx, '%s + rib_w / 2' % xx, 'pcb_hl - 0.8', 'pcb_hl + 6', 'z_split', 'z_top + 1')
-        xx = '%s6' % ('' if s > 0 else '-')
         box(b, 'Additive', 'ClampRear%s' % n, '%s - rib_w / 2' % xx, '%s + rib_w / 2' % xx, '-pcb_hl - 6', '-pcb_hl + 0.8', 'z_split', 'z_top + 1')
     cyl(b, 'Additive', 'ScrewBoss', 'boss_d', '0', 'screw_y', 'z_split', 'z_top + 1')
     cyl(b, 'Additive', 'RingBoss', 'ring_boss', '0', 'ring_y', 'z_split', 'z_top + 1')
