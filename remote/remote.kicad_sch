@@ -2931,7 +2931,7 @@
 		)
 		(uuid "885e00d4-a3ef-4f50-bfab-6b6c333fecd1")
 	)
-	(label "SDI"
+	(label "~{SS}"
 		(at 133.35 82.55 0)
 		(effects
 			(font
@@ -2941,7 +2941,7 @@
 		)
 		(uuid "aad778ae-2972-4a92-b350-3a873d7ad508")
 	)
-	(label "RFINT"
+	(label "SDI"
 		(at 176.53 82.55 180)
 		(effects
 			(font
@@ -2951,7 +2951,7 @@
 		)
 		(uuid "c73edf8f-a184-4a74-bb66-028b5b29c918")
 	)
-	(label "~{SS}"
+	(label "RFINT"
 		(at 176.53 80.01 180)
 		(effects
 			(font
