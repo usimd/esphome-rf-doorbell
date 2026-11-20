@@ -3,7 +3,7 @@
 # Builds a part-based, spreadsheet-driven model in remote/remote.FCStd:
 #   Params (Spreadsheet) drives every dimension via expressions.
 #   Pebble / Cavity: master outer form (loft of offset planforms) and the same loft inset by `wall`.
-#   TopShell, BottomShell, ButtonCap, LightPipe: App::Parts with PartDesign bodies
+#   TopShell, BottomShell, ButtonCover (TPU): App::Parts with PartDesign bodies
 #   that consume the masters through SubShapeBinders.
 #   PCBA: KicadStepUp import of remote.kicad_pcb (reference only).
 # Coordinates: KicadStepUp places the board centre at the origin, top copper at z=0,
@@ -41,20 +41,37 @@ PARAMS = [
     ('rib_w', 1.2, 'rib width'),
     ('sw_y', -7.4, 'SW1 actuator y'),
     ('sw_top', 4.4, 'SW1 actuator top z'),
-    ('btn_d', 7.0, 'button cap diameter'),
-    ('btn_clr', 0.25, 'button cap radial clearance'),
-    ('btn_fl', 1.0, 'button flange ear thickness'),
+    ('btn_d', 4.0, 'cover plunger diameter'),
+    ('btn_gap', 0.1, 'plunger-to-actuator gap'),
     ('led_y', -12.9, 'D1 y'),
     ('led_top', 1.1, 'D1 top z'),
-    ('pipe_d', 2.0, 'light pipe diameter'),
+    ('cov_rb', 5.8, 'TPU cover radius around the button'),
+    ('cov_rl', 3.5, 'TPU cover radius around the LED'),
+    ('cov_rec', 0.8, 'cover recess depth in the top shell'),
+    ('cov_proud', 0.4, 'cover height above the shell surface'),
+    ('cov_clr', 0.1, 'cover-to-recess clearance'),
+    ('cov_band', 1.4, 'recess floor band the cover rests on'),
+    ('cov_bead', 0.3, 'snap bead / undercut width'),
+    ('cov_bead_h', 0.35, 'snap bead height'),
+    ('cov_hinge', 0.6, 'flex ring thickness around the plunger'),
+    ('cov_hinge_d', 7.0, 'flex ring outer diameter'),
+    ('cov_win', 0.5, 'cover thickness over the LED'),
+    ('cov_win_d', 3.0, 'LED window diameter'),
     ('screw_y', -18.6, 'M2 closure screw y'),
     ('screw_pilot', 1.6, 'M2 self-tapping pilot hole'),
     ('screw_clear', 2.4, 'M2 clearance hole'),
     ('screw_head', 4.2, 'M2 head counterbore'),
     ('screw_len', 10.0, 'M2 screw length'),
     ('boss_d', 5.0, 'screw boss diameter'),
-    ('ring_y', -25.0, 'keyring hole y'),
-    ('ring_d', 4.5, 'keyring hole diameter'),
+    ('ring_y', -24.5, 'keyring hole y'),
+    ('ring_d', 5.5, 'keyring hole diameter'),
+    ('ring_bar_t', 2.6, 'ring bridge height above the split (clears the groove)'),
+    ('ring_bar_b', 2.0, 'ring bridge depth below the split'),
+    ('scoop_y', -28.5, 'keyring scoop centre y'),
+    ('scoop_rx', 6.0, 'keyring scoop half width'),
+    ('scoop_ry', 7.0, 'keyring scoop half length'),
+    ('scoop_rz', 9.0, 'keyring scoop depth radius (must reach past the outer surface)'),
+    ('tail_w', 7.0, 'solid tail half width (keeps the scoops out of the cavity)'),
     ('ring_boss', 8.5, 'keyring hole surround diameter'),
     ('ant_r', 15.5, 'antenna path radius around (0, cf)'),
     ('ant_a', 1.2, 'antenna spring-fold amplitude'),
@@ -65,9 +82,6 @@ PARAMS = [
     ('hook_t', 1.2, 'front hook tab thickness'),
     ('hook_barb', 0.8, 'front hook barb depth (engages ~0.3 mm behind the wall)'),
     ('hook_ro', '=Rf - wall - 0.6', 'front hook outer radius about (0, cf)'),
-    ('dish_R', 40.0, 'thumb dish sphere radius'),
-    ('dish_d', 0.6, 'thumb dish depth'),
-    ('btn_proud', 0.8, 'button cap height above the dish'),
     ('ant_rib', 0.8, 'antenna slot rib thickness'),
     ('ant_rib_h', 2.5, 'antenna slot rib height'),
     ('ant_z0', -6.3, 'antenna lower edge z'),
@@ -364,6 +378,47 @@ def arc_band(body, kind, name, r_in, r_out, half_w, z0, z1):
     return f
 
 
+def drop(body, kind, name, off, z0, z1):
+    """Pad/Pocket of the cover outline (hull of circles at the button and the LED) offset by `off`."""
+    V = App.Vector
+    sy, ly, rb, rl, o = (_evalf(e) for e in ('sw_y', 'led_y', 'cov_rb', 'cov_rl', off))
+    rb, rl = rb + o, rl + o
+    ny = (rb - rl) / (sy - ly)
+    al = math.asin(ny)
+    nx = math.cos(al)
+    cb, cl = V(0, sy, 0), V(0, ly, 0)
+    sk = xy_sketch(body, name + 'Sketch', ex(z0 if kind == 'Additive' else z1))
+    sk.Visibility = False
+    sk.addGeometry([
+        Part.ArcOfCircle(Part.Circle(cb, V(0, 0, 1), rb), al, math.pi - al),
+        Part.LineSegment(cb + V(-nx, ny, 0) * rb, cl + V(-nx, ny, 0) * rl),
+        Part.ArcOfCircle(Part.Circle(cl, V(0, 0, 1), rl), math.pi - al, 2 * math.pi + al),
+        Part.LineSegment(cl + V(nx, ny, 0) * rl, cb + V(nx, ny, 0) * rb)], False)
+    sk.addConstraint([
+        Sketcher.Constraint('Tangent', 0, 2, 1, 1), Sketcher.Constraint('Tangent', 1, 2, 2, 1),
+        Sketcher.Constraint('Tangent', 2, 2, 3, 1), Sketcher.Constraint('Tangent', 3, 2, 0, 1),
+        Sketcher.Constraint('PointOnObject', 0, 3, -2), Sketcher.Constraint('PointOnObject', 2, 3, -2)])
+    for c, e in ((Sketcher.Constraint('DistanceY', -1, 1, 0, 3, sy), 'sw_y'),
+                 (Sketcher.Constraint('DistanceY', -1, 1, 2, 3, ly), 'led_y'),
+                 (Sketcher.Constraint('Radius', 0, rb), 'cov_rb + (%s)' % off),
+                 (Sketcher.Constraint('Radius', 2, rl), 'cov_rl + (%s)' % off)):
+        sk.setExpression('Constraints[%d]' % sk.addConstraint(c), ex(e))
+    f = body.newObject('PartDesign::Pad' if kind == 'Additive' else 'PartDesign::Pocket', name)
+    f.Profile = sk
+    f.setExpression('Length', ex('(%s) - (%s)' % (z1, z0)))
+    return f
+
+
+def ellipsoid(body, kind, name, rx, ry, rz, x, y, z):
+    f = body.newObject('PartDesign::%sEllipsoid' % kind, name)
+    attach_xy(body, f)
+    for prop, e in (('Radius1', rz), ('Radius2', rx), ('Radius3', ry)):
+        f.setExpression(prop, ex(e))
+    for ax, v in (('x', x), ('y', y), ('z', z)):
+        f.setExpression('.AttachmentOffset.Base.' + ax, ex(v))
+    return f
+
+
 def new_part(doc, name):
     part = doc.addObject('App::Part', name)
     body = doc.addObject('PartDesign::Body', name + 'Body')
@@ -472,6 +527,7 @@ def make_bottom(doc, peb, cav, ribs_lo):
             box(b, 'Additive', 'LocateEnd%s%s' % (tag, n), '%s - rib_w / 2' % xx, '%s + rib_w / 2' % xx, y0, y1, 'z_bot - 1', 'z_split - 0.2')
     cyl(b, 'Additive', 'ScrewBoss', 'boss_d', '0', 'screw_y', 'z_bot - 1', 'z_split')
     cyl(b, 'Additive', 'RingBoss', 'ring_boss', '0', 'ring_y', 'z_bot - 1', 'z_split')
+    box(b, 'Additive', 'TailFill', '-tail_w', 'tail_w', 'yb - 1', 'ring_y + 3', 'z_bot - 1', 'z_split')
     boolean(b, 'AntennaRibs', 'Fuse', binder(b, 'AntennaRibsLowRef', ribs_lo))
     boolean(b, 'Trim', 'Common', binder(b, b.Name + 'TrimRef', peb))
     sk = ring(b, 'Tongue', 'wall / 2 + lip_tol', 'wall')
@@ -481,6 +537,7 @@ def make_bottom(doc, peb, cav, ribs_lo):
     cyl(b, 'Subtractive', 'ScrewHole', 'screw_clear', '0', 'screw_y', 'z_bot - 1', 'z_split + 1')
     cyl(b, 'Subtractive', 'ScrewHead', 'screw_head', '0', 'screw_y', 'z_bot - 1', 'sw_top - 0.4 - screw_len')
     cyl(b, 'Subtractive', 'RingHole', 'ring_d', '0', 'ring_y', 'z_bot - 1', 'z_split + 1')
+    ellipsoid(b, 'Subtractive', 'RingScoop', 'scoop_rx', 'scoop_ry', 'scoop_rz', '0', 'scoop_y', 'z_split - ring_bar_b - scoop_rz')
     arc_band(b, 'Subtractive', 'HookPocket', 'hook_ro - 0.1', 'hook_ro + hook_barb + 0.2', 'hook_w / 2 + 0.3', '-2.8', '-1.7')
     return part, b
 
@@ -500,6 +557,7 @@ def make_top(doc, peb, cav, ribs_hi):
         box(b, 'Additive', 'ClampRear%s' % n, '%s - rib_w / 2' % xx, '%s + rib_w / 2' % xx, '-pcb_hl - 6', '-pcb_hl + 0.8', 'z_split', 'z_top + 1')
     cyl(b, 'Additive', 'ScrewBoss', 'boss_d', '0', 'screw_y', 'z_split', 'z_top + 1')
     cyl(b, 'Additive', 'RingBoss', 'ring_boss', '0', 'ring_y', 'z_split', 'z_top + 1')
+    box(b, 'Additive', 'TailFill', '-tail_w', 'tail_w', 'yb - 1', 'ring_y + 3', 'z_split', 'z_top + 1')
     arc_band(b, 'Additive', 'HookTab', 'hook_ro - hook_t', 'hook_ro', 'hook_w / 2', '-2.6', '3.5')
     arc_band(b, 'Additive', 'HookBarb', 'hook_ro - 0.1', 'hook_ro + hook_barb', 'hook_w / 2', '-2.6', '-1.9')
     boolean(b, 'AntennaRibs', 'Fuse', binder(b, 'AntennaRibsHighRef', ribs_hi))
@@ -509,30 +567,25 @@ def make_top(doc, peb, cav, ribs_hi):
     pk.Profile = sk
     pk.Reversed = True
     pk.setExpression('Length', ex('lip_h + lip_tol'))
-    cyl(b, 'Subtractive', 'ButtonHole', 'btn_d + 2 * btn_clr', '0', 'sw_y', 'z_split', 'z_top + 1')
-    cyl(b, 'Subtractive', 'ButtonRecess', 'btn_d + 4', '0', 'sw_y', 'z_split', 'sw_top + btn_fl + 0.2')
-    cyl(b, 'Subtractive', 'PipeHole', 'pipe_d + 0.1', '0', 'led_y', 'z_split', 'z_top + 1')
-    cyl(b, 'Subtractive', 'PipeRecess', 'pipe_d + 1.6', '0', 'led_y', 'z_split', 'sw_top + btn_fl + 0.2')
-    sphere(b, 'Subtractive', 'ThumbDish', 'dish_R', '0', 'sw_y', 'z_top - dish_d + dish_R')
+    drop(b, 'Subtractive', 'CoverRecess', 'cov_clr', 'z_top - cov_rec', 'z_top + 1')
+    drop(b, 'Subtractive', 'CoverUndercut', 'cov_clr + cov_bead', 'z_top - cov_rec', 'z_top - cov_rec + cov_bead_h + 0.05')
+    drop(b, 'Subtractive', 'CoverOpening', '-cov_band', 'z_split', 'z_top')
     cyl(b, 'Subtractive', 'ScrewPilot', 'screw_pilot', '0', 'screw_y', 'z_split - 1', 'sw_top - 0.2')
     cyl(b, 'Subtractive', 'RingHole', 'ring_d', '0', 'ring_y', 'z_split - 1', 'z_top + 1')
+    ellipsoid(b, 'Subtractive', 'RingScoop', 'scoop_rx', 'scoop_ry', 'scoop_rz', '0', 'scoop_y', 'z_split + ring_bar_t + scoop_rz')
     return part, b
 
 
-def make_button(doc):
-    part, b = new_part(doc, 'ButtonCap')
-    cyl(b, 'Additive', 'Cap', 'btn_d', '0', 'sw_y', 'sw_top', 'z_top - dish_d + btn_proud')
-    for s, n in ((1, 'R'), (-1, 'L')):
-        x0, x1 = ('btn_d / 2 - 0.5', 'btn_d / 2 + 1.5') if s > 0 else ('-btn_d / 2 - 1.5', '-btn_d / 2 + 0.5')
-        box(b, 'Additive', 'Ear' + n, x0, x1, 'sw_y - 1.5', 'sw_y + 1.5', 'sw_top', 'sw_top + btn_fl')
-    sphere(b, 'Subtractive', 'Dish', '12', '0', 'sw_y', 'z_top - dish_d + btn_proud - 0.3 + 12')
-    return part, b
-
-
-def make_pipe(doc):
-    part, b = new_part(doc, 'LightPipe')
-    cyl(b, 'Additive', 'Pipe', 'pipe_d', '0', 'led_y', 'led_top + 0.2', 'z_top + 0.2')
-    cyl(b, 'Additive', 'Collar', 'pipe_d + 0.8', '0', 'led_y', 'sw_top', 'sw_top + btn_fl')
+def make_cover(doc):
+    """TPU cover over button and LED: snaps into the top-shell recess, flex ring around the plunger,
+    thinned window over the LED (no separate light pipe)."""
+    part, b = new_part(doc, 'ButtonCover')
+    zr = 'z_top - cov_rec'
+    drop(b, 'Additive', 'Plate', '0', zr, 'z_top + cov_proud')
+    drop(b, 'Additive', 'Bead', 'cov_bead', zr, '%s + cov_bead_h' % zr)
+    cyl(b, 'Subtractive', 'Hinge', 'cov_hinge_d', '0', 'sw_y', '%s - 1' % zr, 'z_top + cov_proud - cov_hinge')
+    cyl(b, 'Additive', 'Plunger', 'btn_d', '0', 'sw_y', 'sw_top + btn_gap', 'z_top + cov_proud - cov_hinge')
+    cyl(b, 'Subtractive', 'LedWindow', 'cov_win_d', '0', 'led_y', '%s - 1' % zr, 'z_top + cov_proud - cov_win')
     return part, b
 
 
@@ -547,19 +600,18 @@ def build_all(with_pcba=True):
     peb, cav = doc.Pebble, doc.Cavity
     make_bottom(doc, peb, cav, rlo)
     make_top(doc, peb, cav, rhi)
-    make_button(doc)
-    make_pipe(doc)
+    make_cover(doc)
     peb.Visibility = False
     doc.recompute()
     fix_booleans(doc)
     if App.GuiUp:
         for n, c in (('TopShellBody', (0.85, 0.85, 0.88)), ('BottomShellBody', (0.3, 0.32, 0.36)),
-                     ('ButtonCapBody', (0.9, 0.45, 0.1)), ('LightPipeBody', (0.6, 0.8, 1.0))):
+                     ('ButtonCoverBody', (0.9, 0.45, 0.1))):
             doc.getObject(n).ViewObject.ShapeAppearance = [App.Material(DiffuseColor=c)]
     return doc
 
 
-PRINT_FLIP = {'TopShell': True, 'BottomShell': False, 'ButtonCap': False, 'LightPipe': False}
+PRINT_FLIP = {'TopShell': True, 'BottomShell': False, 'ButtonCover': True}
 
 
 def export_prints(doc, out=REPO + '/remote/enclosure/'):

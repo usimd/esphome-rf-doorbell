@@ -20,9 +20,11 @@ doc = build_all(True)   # rebuilds the document, imports the PCBA via KicadStepU
 export_prints(doc)      # writes enclosure/keyfob_*.stl
 ```
 
-- **Model structure:** every dimension lives in the `Params` spreadsheet. `Pebble` (outer egg form) and `Cavity` (the same loft inset by `wall`) are PartDesign lofts. `TopShell`, `BottomShell`, `ButtonCap` and `LightPipe` are App::Parts, each with a PartDesign body that consumes the masters through SubShapeBinders. `PCBA` is reference only.
+- **Model structure:** every dimension lives in the `Params` spreadsheet. `Pebble` (outer egg form) and `Cavity` (the same loft inset by `wall`) are PartDesign lofts. `TopShell`, `BottomShell` and `ButtonCover` are App::Parts, each with a PartDesign body that consumes the masters through SubShapeBinders. `PCBA` is reference only.
 - **Antenna:** the FPC stands on edge and is spring-folded (a sine wave along an arc around the antenna end). It sits in a 0.5 mm slot formed by ribs on both shells.
-- **Checks:** no shell, cap or pipe intersects the PCBA, the antenna or each other. The board is clamped between the support ribs and the clamp ribs. The button has 0.25 mm radial clearance.
+- **Button cover:** a teardrop-shaped TPU cover over both SW1 and D1. A snap bead holds it in an undercut recess in the top shell, so there is no open gap for moisture. A 0.6 mm flex ring lets the plunger press SW1 (0.1 mm pre-travel gap). The cover is thinned to 0.5 mm over the LED so the LED shines through; there is no separate light pipe. Use natural or translucent TPU.
+- **Keyring:** a Ø5.5 hole, with ellipsoid scoops on the top and bottom that thin the tail to a 4.6 mm ring bridge. The tail is solid around them.
+- **Checks:** no shell or cover intersects the PCBA, the antenna or another part. The board is clamped between the support ribs and the clamp ribs.
 
 ### Printing
 
@@ -32,13 +34,12 @@ The STLs are already in print orientation. Use 0.2 mm layers and no supports.
 |---|---|---|
 | `keyfob_topshell.stl` | PETG/PLA | outer face down |
 | `keyfob_bottomshell.stl` | PETG/PLA | outer face down |
-| `keyfob_buttoncap.stl` | PETG/PLA (contrast colour) | flange down |
-| `keyfob_lightpipe.stl` | clear PETG | upright (as exported) |
+| `keyfob_buttoncover.stl` | TPU 95A, natural/translucent | outer face down |
 
 ### Assembly
 
 1. Fold the antenna into the slot in the bottom shell, then coil the U.FL cable above the Wio module.
 2. Drop the PCBA onto the support ribs. The side bumps locate it.
-3. Put the button cap and light pipe into the top shell from the inside. Their flanges sit in the recesses.
+3. Press the TPU cover into the recess on the top shell from the outside until the bead snaps in. For extra sealing, add a drop of flexible adhesive.
 4. Hook the front tab of the top shell into the pocket at the antenna end, then close the shell at the tail.
 5. Fix it with one M2 × 10 self-tapping screw from the bottom, at the keyring end.
