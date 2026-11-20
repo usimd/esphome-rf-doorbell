@@ -24,7 +24,7 @@ export_prints(doc)      # writes enclosure/keyfob_*.stl
 
 - **Model structure:** every dimension lives in the `Params` spreadsheet. `Pebble` (outer egg form) and `Cavity` (the same loft inset by `wall`) are PartDesign lofts. `TopShell`, `BottomShell` and `ButtonCover` are App::Parts, each with a PartDesign body that consumes the masters through SubShapeBinders. `PCBA` is reference only.
 - **Antenna:** the FPC stands on edge and is spring-folded (a sine wave along a U path around the antenna end, with short legs down the sides). It sits in a 0.5 mm slot formed by ribs on both shells.
-- **Button cover:** a teardrop-shaped TPU cover over both SW1 and D1. The cover sits in a recess in the top shell, on a 0.8 mm seat ledge. A skirt goes down through the opening, and its 0.3 mm barb snaps under the shell's inner surface. There is no open gap for moisture. A 0.6 mm flex ring lets the plunger press SW1 (0.1 mm pre-travel gap). The cover is thinned to 0.5 mm over the LED so the LED shines through; there is no separate light pipe. Use natural or translucent TPU.
+- **Button cover:** a teardrop-shaped TPU cover over both SW1 and D1. The cover sits in a recess in the top shell, on a 0.8 mm seat ledge. A skirt goes down through the opening and ends in a continuous snap ring. The ring is 0.6 mm wide, giving a 0.5 mm undercut. It has a 35° lead-in and a flat shoulder that locks under the shell's inner surface. The cover therefore cannot fall out and can only be removed by pushing it out from inside. The plunger floats 0.1 mm above the SW1 actuator, so the cover does not preload the switch. There is no open gap for moisture. A 0.6 mm flex ring lets the plunger press SW1 (0.1 mm pre-travel gap). The cover is thinned to 0.5 mm over the LED so the LED shines through; there is no separate light pipe. Use natural or translucent TPU.
 - **Keyring:** a Ø5.5 hole, with ellipsoid scoops on the top and bottom that thin the tail to a 4.6 mm ring bridge. The tail is solid around them.
 - **Checks:** no shell or cover intersects the PCBA, the antenna or another part. The board is clamped between the support ribs and the clamp ribs. In print orientation, the largest unsupported overhang is the 0.8 mm cover seat ledge. The only bridges are the counterbore and hook-pocket ceilings. The PCB-tab locating posts rise from the floor, and the hook tab merges into the top wall.
 
@@ -42,6 +42,6 @@ The STLs are already in print orientation. Use 0.2 mm layers and no supports.
 
 1. Fold the antenna into the slot in the bottom shell, then coil the U.FL cable above the Wio module.
 2. Drop the PCBA onto the support ribs. The side bumps locate it.
-3. Press the TPU cover into the recess on the top shell from the outside until the skirt barb snaps under the shell's inner surface. For extra sealing, add a drop of flexible adhesive.
+3. Press the TPU cover into the recess on the top shell from the outside until the snap ring clicks under the shell's inner surface. Push it in evenly all the way around. For extra sealing, add a drop of flexible adhesive.
 4. Hook the front tab of the top shell into the pocket at the antenna end, then close the shell at the tail.
 5. Fix it with one M2 × 10 self-tapping screw from the bottom, at the keyring end.

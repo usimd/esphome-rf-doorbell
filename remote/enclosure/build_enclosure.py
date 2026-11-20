@@ -52,8 +52,8 @@ PARAMS = [
     ('cov_clr', 0.1, 'cover-to-recess clearance'),
     ('cov_band', 0.8, 'recess seat ledge width (printed as an overhang)'),
     ('cov_skirt', 0.8, 'cover skirt thickness through the opening'),
-    ('cov_bead', 0.3, 'skirt snap barb width'),
-    ('cov_bead_h', 0.4, 'skirt snap barb height below the shell inner surface'),
+    ('cov_bead', 0.6, 'snap barb width (0.5 mm undercut past the opening; >= 1.5 nozzle widths)'),
+    ('cov_bead_h', 0.9, 'snap barb height below the shell inner surface (tapered lead-in)'),
     ('cov_hinge', 0.6, 'flex ring thickness around the plunger'),
     ('cov_hinge_d', 7.0, 'flex ring outer diameter'),
     ('cov_win', 0.5, 'cover thickness over the LED'),
@@ -597,7 +597,9 @@ def make_cover(doc):
     sk = '-cov_band - cov_clr'
     drop(b, 'Additive', 'Skirt', sk, '%s - cov_bead_h' % zi, zr)
     drop(b, 'Subtractive', 'SkirtInner', '%s - cov_skirt' % sk, '%s - cov_bead_h - 1' % zi, zr)
-    drop(b, 'Additive', 'Barb', '%s + cov_bead' % sk, '%s - cov_bead_h' % zi, '%s - 0.05' % zi)
+    # tapered from flush with the skirt at the bottom (lead-in) to full width at the flat shoulder
+    barb = drop(b, 'Additive', 'Barb', sk, '%s - cov_bead_h' % zi, '%s - 0.05' % zi)
+    barb.setExpression('TaperAngle', ex('atan(cov_bead / (cov_bead_h - 0.05))'))
     drop(b, 'Subtractive', 'BarbInner', '%s - cov_skirt' % sk, '%s - cov_bead_h - 1' % zi, zi)
     cyl(b, 'Subtractive', 'Hinge', 'cov_hinge_d', '0', 'sw_y', '%s - 1' % zr, 'z_top + cov_proud - cov_hinge')
     cyl(b, 'Additive', 'Plunger', 'btn_d', '0', 'sw_y', 'sw_top + btn_gap', 'z_top + cov_proud - cov_hinge')
