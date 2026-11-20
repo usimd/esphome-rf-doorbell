@@ -28,8 +28,8 @@ PARAMS = [
     ('e_t', 6.5, 'top edge rounding depth'),
     ('e_b', 5.5, 'bottom edge rounding depth'),
     ('n', 2.2, 'superellipse exponent of the edge profile'),
-    ('yf', 38.5, 'antenna-end apex'),
-    ('yb', -35.0, 'keyring-end apex'),
+    ('yf', 40.5, 'antenna-end apex'),
+    ('yb', -37.0, 'keyring-end apex'),
     ('Rf', 13.5, 'antenna-end arc radius'),
     ('Rb', 13.0, 'keyring-end arc radius'),
     ('Rs', 250.0, 'side arc radius'),
@@ -40,12 +40,12 @@ PARAMS = [
     ('lip_tol', 0.15, 'tongue/groove clearance'),
     ('rib_w', 1.2, 'rib width'),
     ('sw_x', 0.0, 'SW1 actuator x'),
-    ('sw_y', -12.3, 'SW1 actuator y'),
+    ('sw_y', -14.3, 'SW1 actuator y'),
     ('sw_top', 4.4, 'SW1 actuator top z'),
     ('btn_d', 4.0, 'cover plunger diameter'),
     ('btn_gap', 0.1, 'plunger-to-actuator gap'),
     ('led_x', 4.5, 'D1 x'),
-    ('led_y', -13.6, 'D1 y'),
+    ('led_y', -15.6, 'D1 y'),
     ('led_top', 1.1, 'D1 top z'),
     ('cov_rb', 5.8, 'TPU cover radius around the button'),
     ('cov_rl', 3.5, 'TPU cover radius around the LED'),
@@ -60,17 +60,17 @@ PARAMS = [
     ('cov_hinge_d', 6.4, 'flex ring outer diameter'),
     ('cov_win', 0.5, 'cover thickness over the LED'),
     ('cov_win_d', 2.4, 'LED window diameter'),
-    ('screw_y', -23.6, 'M2 closure screw y'),
+    ('screw_y', -25.6, 'M2 closure screw y'),
     ('screw_pilot', 1.6, 'M2 self-tapping pilot hole'),
     ('screw_clear', 2.4, 'M2 clearance hole'),
     ('screw_head', 4.2, 'M2 head counterbore'),
     ('screw_len', 10.0, 'M2 screw length'),
     ('boss_d', 5.0, 'screw boss diameter'),
-    ('ring_y', -29.5, 'keyring hole y'),
+    ('ring_y', -31.5, 'keyring hole y'),
     ('ring_d', 5.5, 'keyring hole diameter'),
     ('ring_bar_t', 2.6, 'ring bridge height above the split (clears the groove)'),
     ('ring_bar_b', 2.0, 'ring bridge depth below the split'),
-    ('scoop_y', -33.5, 'keyring scoop centre y'),
+    ('scoop_y', -35.5, 'keyring scoop centre y'),
     ('scoop_rx', 6.0, 'keyring scoop half width'),
     ('scoop_ry', 7.0, 'keyring scoop half length'),
     ('scoop_rz', 9.0, 'keyring scoop depth radius (must reach past the outer surface)'),
@@ -90,8 +90,8 @@ PARAMS = [
     ('ant_z0', -6.3, 'antenna lower edge z'),
     ('ant_len', 38.0, 'antenna FPC length'),
     ('pcb_hw', 11.0, 'PCB half width (KiCad 22 mm)'),
-    ('pcb_hl', 20.0, 'PCB half length (KiCad 40 mm)'),
-    ('bump_y', 10.0, 'PCB side bump y'),
+    ('pcb_hl', 22.0, 'PCB half length (KiCad 44 mm)'),
+    ('bump_y', 8.0, 'PCB side bump y'),
     ('bump_r', 1.0, 'PCB side bump radius'),
     ('end_rib_x', 4.6, 'PCB end support/clamp rib x (inboard of the antenna legs)'),
     ('end_loc_x', 2.5, 'PCB end locating rib x'),
@@ -532,7 +532,7 @@ def common_start(body, peb, cav):
 def make_bottom(doc, peb, cav, ribs_lo):
     part, b = new_part(doc, 'BottomShell')
     common_start(b, peb, cav)
-    box(b, 'Subtractive', 'SplitCut', '-40', '40', '-40', '40', 'z_split', 'z_top + 5')
+    box(b, 'Subtractive', 'SplitCut', '-60', '60', '-60', '60', 'z_split', 'z_top + 5')
     for s, n in ((1, 'R'), (-1, 'L')):
         X = (lambda a, c: (a, c)) if s > 0 else (lambda a, c: ('-(%s)' % c, '-(%s)' % a))
         for yy, tag in (('bump_y + 1.6', 'Front'), ('-bump_y - 1.6', 'Rear')):
@@ -571,10 +571,10 @@ def make_bottom(doc, peb, cav, ribs_lo):
 def make_top(doc, peb, cav, ribs_hi):
     part, b = new_part(doc, 'TopShell')
     common_start(b, peb, cav)
-    box(b, 'Subtractive', 'SplitCut', '-40', '40', '-40', '40', 'z_bot - 5', 'z_split')
+    box(b, 'Subtractive', 'SplitCut', '-60', '60', '-60', '60', 'z_bot - 5', 'z_split')
     for s, n in ((1, 'R'), (-1, 'L')):
         X = (lambda a, c: (a, c)) if s > 0 else (lambda a, c: ('-(%s)' % c, '-(%s)' % a))
-        for yy, tag in (('4', 'A'), ('-6', 'B'), ('12', 'C')):
+        for yy, tag in (('2', 'A'), ('-8', 'B'), ('14', 'C')):
             x0, x1 = X('pcb_hw - 0.8', 'pcb_hw + 6')
             box(b, 'Additive', 'Clamp%s%s' % (tag, n), x0, x1, '%s - rib_w / 2' % yy, '%s + rib_w / 2' % yy, 'z_split', 'z_top + 1')
         xx = '%send_rib_x' % ('' if s > 0 else '-')

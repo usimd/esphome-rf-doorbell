@@ -6,8 +6,8 @@ Remote firmware is not part of this directory yet.
 
 ## PCB
 
-`remote.kicad_sch` / `remote.kicad_pcb`: 2-layer, 22 × 40 mm, AISLER rules (`remote.kicad_dru`). The assembled fob is about 29 × 73.5 × 16 mm.
-The CR2032 holder sits on the bottom side, rotated 90°. An RFM95W-868S2R (SX1276) sits at the antenna end. Cut the U.FL plug off the Molex 211140 FPC antenna cable and solder the coax to the module: core to ANT (pad 9), braid to GND (pad 10). The J1 ICSP pogo pads are on the keyring-end edge. Program the board outside the case.
+`remote.kicad_sch` / `remote.kicad_pcb`: 2-layer, 22 × 44 mm, AISLER rules (`remote.kicad_dru`). The assembled fob is about 29.5 × 77.5 × 16 mm.
+The CR2032 holder sits on the bottom side, rotated 90°. An RFM95W-868S2R (SX1276) sits at the antenna end. Its ANT pad feeds a U.FL receptacle J2 (Linx CONUFL001-SMD-T, Hirose U.FL-R-SMT-1 land pattern) at the top-right corner through a 0.5 mm wide stub (under 1 mm between the pads). The Molex 211140 FPC antenna plugs into J2. The J1 ICSP pogo pads are on the keyring-end edge. Program the board outside the case.
 PIC pin map: RA0 = MOSI, RA1 = SCK, RA2 = NSS, RA4 = DIO0 (TxDone), RA5 = MISO. RA5 is not the MSSP SDI pin, so firmware must bit-bang MISO reads or run TX-only.
 The board was routed with a deterministic hand-routing script, not an autorouter.
 DRC: 0 errors, 0 unconnected; only a silkscreen-over-copper warning remains.
@@ -42,7 +42,7 @@ The STLs are already in print orientation. Use 0.2 mm layers and no supports.
 
 ### Assembly
 
-1. Bend the antenna into the slot in the bottom shell. Shorten the coax and solder it to U1 pads 9 and 10 at the top right of the module.
+1. Plug the antenna into J2, then bend the FPC into the slot in the bottom shell. Coil the surplus coax flat on top of the RFM95W (3 mm headroom).
 2. Drop the PCBA onto the support ribs. The side bumps locate it.
 3. Press the TPU cover into the recess on the top shell from the outside until the snap ring clicks under the shell's inner surface. Push it in evenly all the way around. For extra sealing, add a drop of flexible adhesive.
 4. Hook the front tab of the top shell into the pocket at the antenna end, then close the shell at the tail.

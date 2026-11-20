@@ -40,7 +40,8 @@ The base firmware already reserves packet type `0x01` = open door and has a
 - Parts from local PartDB stock (one remote build):
   - RFM95W-868S2R, PIC12LF1552-I/MS, Keystone `1060`
   - Antenna Molex `211140-0100` (868/915 MHz FPC, 38 × 10 × 0.1 mm, U.FL,
-    100 mm Ø1.13 mm cable; plug cut off and the coax soldered to the module)
+    100 mm Ø1.13 mm cable)
+  - U.FL receptacle Linx `CONUFL001-SMD-T`
   - CL31A107MQHNNNE 100 µF 6.3 V X5R 1206
   - TS110926045 tactile switch 4.5 × 4.5 mm (4.5 mm height)
   - Osram LY Q976 yellow 0603 LED
@@ -60,7 +61,8 @@ Changes to `remote/remote.kicad_sch`:
 |---|---|---|
 | U1 MISO/MOSI | Radio MISO → MCU RA5 (bit-banged), radio MOSI → MCU SDO (RA0) | Existing schematic swaps them (output-to-output); RA5 avoids a crossing on the narrow board |
 | U1 | `RF_Module:RFM95W-868S2` with footprint `RF_Module:HOPERF_RFM9XW_SMD` and local box STEP | RFM95W revision; the stock 3D model is missing |
-| U1 RESET, DIO1–DIO5, ANT | No-connect flags | RESET has an internal pull-up; TxDone is on DIO0; the antenna coax is soldered directly to ANT/GND pads 9 and 10 |
+| U1 RESET, DIO1–DIO5 | No-connect flags | RESET has an internal pull-up; TxDone is on DIO0 |
+| J2 | U.FL receptacle (`Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical`) on U1 ANT | Antenna stays detachable; no cable surgery |
 | NSS | New 100 k pull-up to VDD | Radio deselected while PIC is in reset/programming |
 | Bulk cap | New C5 100 µF 1206 at the radio supply | Supplies TX current pulses from CR2032 |
 | LED | New D1 LY Q976 + R3 1 k in series, VDD → switch node (parallel to R2) | Lights (~1 mA) only while button is pressed |
@@ -74,7 +76,7 @@ ERC must report 0 errors; unconnected pins carry explicit no-connect flags.
 
 ## Section 2 — PCB
 
-- 2 layers, 1.6 mm FR4, 22 × 40 mm (r 3 mm corners, ±1 mm locating bumps on
+- 2 layers, 1.6 mm FR4, 22 × 44 mm (r 3 mm corners, ±1 mm locating bumps on
   the long sides), about as wide as the battery holder.
 - Bottom: only the Keystone 1060, rotated 90° (tabs toward the board ends).
   The one-piece clip makes both tabs one net (pads flagged as jumpers). GND
@@ -82,7 +84,7 @@ ERC must report 0 errors; unconnected pins carry explicit no-connect flags.
 - Routing is deterministic (hand-routing script, no autorouter); J1 sits on
   the keyring-end edge.
 - Top: SW1 at the thumb position with D1 beside it; the RFM95W fills the
-  antenna end with its ANT pad at the top right;
+  antenna end with its ANT pad at the top right and J2 directly above it;
   C5 near the button; U2 and passives grouped; J1 pogo pads near an edge.
 - No screws through the PCB: it is clamped between shell ribs; two edge bumps
   locate it.
@@ -97,7 +99,7 @@ ERC must report 0 errors; unconnected pins carry explicit no-connect flags.
 Document `remote/remote.FCStd`, structured as:
 
 - `Params` spreadsheet with aliases driving every dimension (outer length/width/
-  height ≈ 73.5 × 29 × 16 mm, wall 1.6 mm, clearances, PCB thickness/z,
+  height ≈ 77.5 × 29.5 × 16 mm, wall 1.6 mm, clearances, PCB thickness/z,
   button/LED positions, antenna bend radius, screw sizes).
 - `PCBA` (App::Part) — KicadStepUp import of `remote.kicad_pcb`, reference only.
 - `Pebble` (PartDesign Body) — master outer form: additive loft through
