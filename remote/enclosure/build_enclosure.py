@@ -50,9 +50,10 @@ PARAMS = [
     ('cov_rec', 0.8, 'cover recess depth in the top shell'),
     ('cov_proud', 0.4, 'cover height above the shell surface'),
     ('cov_clr', 0.1, 'cover-to-recess clearance'),
-    ('cov_band', 1.4, 'recess floor band the cover rests on'),
-    ('cov_bead', 0.3, 'snap bead / undercut width'),
-    ('cov_bead_h', 0.35, 'snap bead height'),
+    ('cov_band', 0.8, 'recess seat ledge width (printed as an overhang)'),
+    ('cov_skirt', 0.8, 'cover skirt thickness through the opening'),
+    ('cov_bead', 0.3, 'skirt snap barb width'),
+    ('cov_bead_h', 0.4, 'skirt snap barb height below the shell inner surface'),
     ('cov_hinge', 0.6, 'flex ring thickness around the plunger'),
     ('cov_hinge_d', 7.0, 'flex ring outer diameter'),
     ('cov_win', 0.5, 'cover thickness over the LED'),
@@ -514,9 +515,9 @@ def make_bottom(doc, peb, cav, ribs_lo):
             box(b, 'Additive', 'Support%s%s' % (tag, n), x0, x1, '%s - rib_w / 2' % yy, '%s + rib_w / 2' % yy, 'z_bot - 1', '-pcb_t')
         x0, x1 = X('pcb_hw + 0.15', 'pcb_hw + 6')
         for yy, tag in (('bump_y - bump_r - 0.15 - rib_w', 'A'), ('bump_y + bump_r + 0.15', 'B')):
-            box(b, 'Additive', 'Locate%s%s' % (tag, n), x0, x1, yy, '%s + rib_w' % yy, '-pcb_t', 'z_split - 0.2')
+            box(b, 'Additive', 'Locate%s%s' % (tag, n), x0, x1, yy, '%s + rib_w' % yy, 'z_bot - 1', 'z_split - 0.2')
         x0, x1 = X('pcb_hw + bump_r + 0.15', 'pcb_hw + 6')
-        box(b, 'Additive', 'LocateBump%s' % n, x0, x1, 'bump_y - rib_w / 2', 'bump_y + rib_w / 2', '-pcb_t', 'z_split - 0.2')
+        box(b, 'Additive', 'LocateBump%s' % n, x0, x1, 'bump_y - rib_w / 2', 'bump_y + rib_w / 2', 'z_bot - 1', 'z_split - 0.2')
         for yy, tag in (('pcb_hl', 'Front'), ('-pcb_hl', 'Rear')):
             sg = 1 if tag == 'Front' else -1
             xx = '%s6' % ('' if s > 0 else '-')
@@ -558,7 +559,7 @@ def make_top(doc, peb, cav, ribs_hi):
     cyl(b, 'Additive', 'ScrewBoss', 'boss_d', '0', 'screw_y', 'z_split', 'z_top + 1')
     cyl(b, 'Additive', 'RingBoss', 'ring_boss', '0', 'ring_y', 'z_split', 'z_top + 1')
     box(b, 'Additive', 'TailFill', '-tail_w', 'tail_w', 'yb - 1', 'ring_y + 3', 'z_split', 'z_top + 1')
-    arc_band(b, 'Additive', 'HookTab', 'hook_ro - hook_t', 'hook_ro', 'hook_w / 2', '-2.6', '3.5')
+    arc_band(b, 'Additive', 'HookTab', 'hook_ro - hook_t', 'hook_ro', 'hook_w / 2', '-2.6', 'z_top + 1')
     arc_band(b, 'Additive', 'HookBarb', 'hook_ro - 0.1', 'hook_ro + hook_barb', 'hook_w / 2', '-2.6', '-1.9')
     boolean(b, 'AntennaRibs', 'Fuse', binder(b, 'AntennaRibsHighRef', ribs_hi))
     boolean(b, 'Trim', 'Common', binder(b, b.Name + 'TrimRef', peb))
@@ -568,7 +569,6 @@ def make_top(doc, peb, cav, ribs_hi):
     pk.Reversed = True
     pk.setExpression('Length', ex('lip_h + lip_tol'))
     drop(b, 'Subtractive', 'CoverRecess', 'cov_clr', 'z_top - cov_rec', 'z_top + 1')
-    drop(b, 'Subtractive', 'CoverUndercut', 'cov_clr + cov_bead', 'z_top - cov_rec', 'z_top - cov_rec + cov_bead_h + 0.05')
     drop(b, 'Subtractive', 'CoverOpening', '-cov_band', 'z_split', 'z_top')
     cyl(b, 'Subtractive', 'ScrewPilot', 'screw_pilot', '0', 'screw_y', 'z_split - 1', 'sw_top - 0.2')
     cyl(b, 'Subtractive', 'RingHole', 'ring_d', '0', 'ring_y', 'z_split - 1', 'z_top + 1')
@@ -577,12 +577,17 @@ def make_top(doc, peb, cav, ribs_hi):
 
 
 def make_cover(doc):
-    """TPU cover over button and LED: snaps into the top-shell recess, flex ring around the plunger,
-    thinned window over the LED (no separate light pipe)."""
+    """TPU cover over button and LED: sits on a seat ledge in the top-shell recess, a skirt with a snap
+    barb hooks under the shell from inside; flex ring around the plunger, thinned LED window."""
     part, b = new_part(doc, 'ButtonCover')
     zr = 'z_top - cov_rec'
     drop(b, 'Additive', 'Plate', '0', zr, 'z_top + cov_proud')
-    drop(b, 'Additive', 'Bead', 'cov_bead', zr, '%s + cov_bead_h' % zr)
+    zi = 'z_top - wall'  # shell inner surface under the recess
+    sk = '-cov_band - cov_clr'
+    drop(b, 'Additive', 'Skirt', sk, '%s - cov_bead_h' % zi, zr)
+    drop(b, 'Subtractive', 'SkirtInner', '%s - cov_skirt' % sk, '%s - cov_bead_h - 1' % zi, zr)
+    drop(b, 'Additive', 'Barb', '%s + cov_bead' % sk, '%s - cov_bead_h' % zi, '%s - 0.05' % zi)
+    drop(b, 'Subtractive', 'BarbInner', '%s - cov_skirt' % sk, '%s - cov_bead_h - 1' % zi, zi)
     cyl(b, 'Subtractive', 'Hinge', 'cov_hinge_d', '0', 'sw_y', '%s - 1' % zr, 'z_top + cov_proud - cov_hinge')
     cyl(b, 'Additive', 'Plunger', 'btn_d', '0', 'sw_y', 'sw_top + btn_gap', 'z_top + cov_proud - cov_hinge')
     cyl(b, 'Subtractive', 'LedWindow', 'cov_win_d', '0', 'led_y', '%s - 1' % zr, 'z_top + cov_proud - cov_win')
