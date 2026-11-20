@@ -28,8 +28,8 @@ PARAMS = [
     ('e_t', 6.5, 'top edge rounding depth'),
     ('e_b', 5.5, 'bottom edge rounding depth'),
     ('n', 2.2, 'superellipse exponent of the edge profile'),
-    ('yf', 34.5, 'antenna-end apex'),
-    ('yb', -32.0, 'keyring-end apex'),
+    ('yf', 38.5, 'antenna-end apex'),
+    ('yb', -35.0, 'keyring-end apex'),
     ('Rf', 13.5, 'antenna-end arc radius'),
     ('Rb', 13.0, 'keyring-end arc radius'),
     ('Rs', 250.0, 'side arc radius'),
@@ -39,11 +39,13 @@ PARAMS = [
     ('lip_h', 1.6, 'tongue height'),
     ('lip_tol', 0.15, 'tongue/groove clearance'),
     ('rib_w', 1.2, 'rib width'),
-    ('sw_y', -7.4, 'SW1 actuator y'),
+    ('sw_x', 0.0, 'SW1 actuator x'),
+    ('sw_y', -12.3, 'SW1 actuator y'),
     ('sw_top', 4.4, 'SW1 actuator top z'),
     ('btn_d', 4.0, 'cover plunger diameter'),
     ('btn_gap', 0.1, 'plunger-to-actuator gap'),
-    ('led_y', -12.9, 'D1 y'),
+    ('led_x', 4.5, 'D1 x'),
+    ('led_y', -13.6, 'D1 y'),
     ('led_top', 1.1, 'D1 top z'),
     ('cov_rb', 5.8, 'TPU cover radius around the button'),
     ('cov_rl', 3.5, 'TPU cover radius around the LED'),
@@ -55,28 +57,28 @@ PARAMS = [
     ('cov_bead', 0.6, 'snap barb width (0.5 mm undercut past the opening; >= 1.5 nozzle widths)'),
     ('cov_bead_h', 0.9, 'snap barb height below the shell inner surface (tapered lead-in)'),
     ('cov_hinge', 0.6, 'flex ring thickness around the plunger'),
-    ('cov_hinge_d', 7.0, 'flex ring outer diameter'),
+    ('cov_hinge_d', 6.4, 'flex ring outer diameter'),
     ('cov_win', 0.5, 'cover thickness over the LED'),
-    ('cov_win_d', 3.0, 'LED window diameter'),
-    ('screw_y', -20.6, 'M2 closure screw y'),
+    ('cov_win_d', 2.4, 'LED window diameter'),
+    ('screw_y', -23.6, 'M2 closure screw y'),
     ('screw_pilot', 1.6, 'M2 self-tapping pilot hole'),
     ('screw_clear', 2.4, 'M2 clearance hole'),
     ('screw_head', 4.2, 'M2 head counterbore'),
     ('screw_len', 10.0, 'M2 screw length'),
     ('boss_d', 5.0, 'screw boss diameter'),
-    ('ring_y', -26.5, 'keyring hole y'),
+    ('ring_y', -29.5, 'keyring hole y'),
     ('ring_d', 5.5, 'keyring hole diameter'),
     ('ring_bar_t', 2.6, 'ring bridge height above the split (clears the groove)'),
     ('ring_bar_b', 2.0, 'ring bridge depth below the split'),
-    ('scoop_y', -30.5, 'keyring scoop centre y'),
+    ('scoop_y', -33.5, 'keyring scoop centre y'),
     ('scoop_rx', 6.0, 'keyring scoop half width'),
     ('scoop_ry', 7.0, 'keyring scoop half length'),
     ('scoop_rz', 9.0, 'keyring scoop depth radius (must reach past the outer surface)'),
     ('tail_w', 7.0, 'solid tail half width (keeps the scoops out of the cavity)'),
     ('ring_boss', 8.5, 'keyring hole surround diameter'),
-    ('ant_r', 8.2, 'antenna U-path radius around (0, cf); straight legs run back towards the PCB'),
-    ('ant_a', 1.2, 'antenna spring-fold amplitude'),
-    ('ant_per', 4.0, 'antenna spring-fold periods'),
+    ('ant_r', 9.2, 'antenna U-path radius around (0, cf), just inside the nose wall; legs end ~0.5 mm in front of the PCB'),
+    ('ant_a', 0.0, 'optional sine fold amplitude (0: smooth U; FPC bends must stay >= ~5 mm radius)'),
+    ('ant_per', 4.0, 'sine fold periods (only if ant_a > 0)'),
     ('ant_h', 10.0, 'antenna FPC width (stands on edge)'),
     ('ant_slot', 0.5, 'antenna slot width'),
     ('hook_w', 8.0, 'front hook width'),
@@ -88,8 +90,8 @@ PARAMS = [
     ('ant_z0', -6.3, 'antenna lower edge z'),
     ('ant_len', 38.0, 'antenna FPC length'),
     ('pcb_hw', 11.0, 'PCB half width (KiCad 22 mm)'),
-    ('pcb_hl', 17.0, 'PCB half length (KiCad 34 mm)'),
-    ('bump_y', 9.0, 'PCB side bump y'),
+    ('pcb_hl', 20.0, 'PCB half length (KiCad 40 mm)'),
+    ('bump_y', 10.0, 'PCB side bump y'),
     ('bump_r', 1.0, 'PCB side bump radius'),
     ('end_rib_x', 4.6, 'PCB end support/clamp rib x (inboard of the antenna legs)'),
     ('end_loc_x', 2.5, 'PCB end locating rib x'),
@@ -384,27 +386,38 @@ def arc_band(body, kind, name, r_in, r_out, half_w, z0, z1):
 def drop(body, kind, name, off, z0, z1):
     """Pad/Pocket of the cover outline (hull of circles at the button and the LED) offset by `off`."""
     V = App.Vector
-    sy, ly, rb, rl, o = (_evalf(e) for e in ('sw_y', 'led_y', 'cov_rb', 'cov_rl', off))
+    sx, sy, lx, ly, rb, rl, o = (_evalf(e) for e in ('sw_x', 'sw_y', 'led_x', 'led_y', 'cov_rb', 'cov_rl', off))
     rb, rl = rb + o, rl + o
-    ny = (rb - rl) / (sy - ly)
-    al = math.asin(ny)
-    nx = math.cos(al)
-    cb, cl = V(0, sy, 0), V(0, ly, 0)
+    cb, cl = V(sx, sy, 0), V(lx, ly, 0)
+    u = cl - cb
+    D = u.Length
+    u = u * (1 / D)
+    w = V(-u.y, u.x, 0)
+    k = (rb - rl) / D
+    s = math.sqrt(1 - k * k)
+    n1, n2 = u * k + w * s, u * k - w * s      # outward normals of the two tangent lines
+    a1, a2 = math.atan2(n1.y, n1.x), math.atan2(n2.y, n2.x)
+    a2 = a2 if a2 > a1 else a2 + 2 * math.pi
     sk = xy_sketch(body, name + 'Sketch', ex(z0 if kind == 'Additive' else z1))
     sk.Visibility = False
     sk.addGeometry([
-        Part.ArcOfCircle(Part.Circle(cb, V(0, 0, 1), rb), al, math.pi - al),
-        Part.LineSegment(cb + V(-nx, ny, 0) * rb, cl + V(-nx, ny, 0) * rl),
-        Part.ArcOfCircle(Part.Circle(cl, V(0, 0, 1), rl), math.pi - al, 2 * math.pi + al),
-        Part.LineSegment(cl + V(nx, ny, 0) * rl, cb + V(nx, ny, 0) * rb)], False)
+        Part.ArcOfCircle(Part.Circle(cb, V(0, 0, 1), rb), a1, a2),
+        Part.LineSegment(cb + n2 * rb, cl + n2 * rl),
+        Part.ArcOfCircle(Part.Circle(cl, V(0, 0, 1), rl), a2, a1 + 2 * math.pi),
+        Part.LineSegment(cl + n1 * rl, cb + n1 * rb)], False)
     sk.addConstraint([
         Sketcher.Constraint('Tangent', 0, 2, 1, 1), Sketcher.Constraint('Tangent', 1, 2, 2, 1),
-        Sketcher.Constraint('Tangent', 2, 2, 3, 1), Sketcher.Constraint('Tangent', 3, 2, 0, 1),
-        Sketcher.Constraint('PointOnObject', 0, 3, -2), Sketcher.Constraint('PointOnObject', 2, 3, -2)])
-    for c, e in ((Sketcher.Constraint('DistanceY', -1, 1, 0, 3, sy), 'sw_y'),
-                 (Sketcher.Constraint('DistanceY', -1, 1, 2, 3, ly), 'led_y'),
-                 (Sketcher.Constraint('Radius', 0, rb), 'cov_rb + (%s)' % off),
-                 (Sketcher.Constraint('Radius', 2, rl), 'cov_rl + (%s)' % off)):
+        Sketcher.Constraint('Tangent', 2, 2, 3, 1), Sketcher.Constraint('Tangent', 3, 2, 0, 1)])
+    cons = [(Sketcher.Constraint('DistanceY', -1, 1, 0, 3, sy), 'sw_y'),
+            (Sketcher.Constraint('DistanceY', -1, 1, 2, 3, ly), 'led_y'),
+            (Sketcher.Constraint('Radius', 0, rb), 'cov_rb + (%s)' % off),
+            (Sketcher.Constraint('Radius', 2, rl), 'cov_rl + (%s)' % off)]
+    for g, x, e in ((0, sx, 'sw_x'), (2, lx, 'led_x')):
+        if abs(x) < 1e-9:
+            sk.addConstraint(Sketcher.Constraint('PointOnObject', g, 3, -2))
+        else:
+            cons.append((Sketcher.Constraint('DistanceX', -1, 1, g, 3, x), e))
+    for c, e in cons:
         sk.setExpression('Constraints[%d]' % sk.addConstraint(c), ex(e))
     f = body.newObject('PartDesign::Pad' if kind == 'Additive' else 'PartDesign::Pocket', name)
     f.Profile = sk
@@ -429,10 +442,10 @@ def new_part(doc, name):
     return part, body
 
 
-# ---------------------------------------------------------------- antenna (spring-folded FPC)
+# ---------------------------------------------------------------- antenna (FPC bent into a U along the nose wall)
 def antenna_points(ext=0.0):
-    """Spring-folded antenna centre line: U path (semicircle of radius ant_r about (0, cf) plus straight
-    legs back towards the PCB) with a sine fold of amplitude ant_a; legs sized for length ant_len."""
+    """Antenna centre line: U path (semicircle of radius ant_r about (0, cf) plus straight legs back
+    towards the PCB), optionally with a sine fold of amplitude ant_a; legs sized for length ant_len."""
     cf, r0, a, per, L = (pv(k) for k in ('cf', 'ant_r', 'ant_a', 'ant_per', 'ant_len'))
     V = App.Vector
 
@@ -494,7 +507,7 @@ def make_antenna_refs(doc):
     fpc.translate(App.Vector(0, 0, z0))
     ant = doc.addObject('Part::Feature', 'Antenna')
     ant.Shape = fpc
-    ant.Label = 'Antenna (Molex 211140, spring-folded U, legs %.1f mm)' % leg
+    ant.Label = 'Antenna (Molex 211140, U-bent r%.1f, legs %.1f mm)' % (pv('ant_r'), leg)
     walls = Part.makeCompound([band(path, slot / 2, slot / 2 + rib), band(path, -slot / 2 - rib, -slot / 2)])
     lo = walls.extrude(App.Vector(0, 0, (z0 + rh) - (zb - 1)))
     lo.translate(App.Vector(0, 0, zb - 1))
@@ -561,11 +574,11 @@ def make_top(doc, peb, cav, ribs_hi):
     box(b, 'Subtractive', 'SplitCut', '-40', '40', '-40', '40', 'z_bot - 5', 'z_split')
     for s, n in ((1, 'R'), (-1, 'L')):
         X = (lambda a, c: (a, c)) if s > 0 else (lambda a, c: ('-(%s)' % c, '-(%s)' % a))
-        for yy, tag in (('4', 'A'), ('-4', 'B'), ('11', 'C')):
+        for yy, tag in (('4', 'A'), ('-6', 'B'), ('12', 'C')):
             x0, x1 = X('pcb_hw - 0.8', 'pcb_hw + 6')
             box(b, 'Additive', 'Clamp%s%s' % (tag, n), x0, x1, '%s - rib_w / 2' % yy, '%s + rib_w / 2' % yy, 'z_split', 'z_top + 1')
         xx = '%send_rib_x' % ('' if s > 0 else '-')
-        box(b, 'Additive', 'ClampFront%s' % n, '%s - rib_w / 2' % xx, '%s + rib_w / 2' % xx, 'pcb_hl - 0.8', 'pcb_hl + 6', 'z_split', 'z_top + 1')
+        box(b, 'Additive', 'ClampFront%s' % n, '%s - rib_w / 2' % xx, '%s + rib_w / 2' % xx, 'pcb_hl - 0.4', 'pcb_hl + 6', 'z_split', 'z_top + 1')
         box(b, 'Additive', 'ClampRear%s' % n, '%s - rib_w / 2' % xx, '%s + rib_w / 2' % xx, '-pcb_hl - 6', '-pcb_hl + 0.8', 'z_split', 'z_top + 1')
     cyl(b, 'Additive', 'ScrewBoss', 'boss_d', '0', 'screw_y', 'z_split', 'z_top + 1')
     cyl(b, 'Additive', 'RingBoss', 'ring_boss', '0', 'ring_y', 'z_split', 'z_top + 1')
@@ -601,9 +614,9 @@ def make_cover(doc):
     barb = drop(b, 'Additive', 'Barb', sk, '%s - cov_bead_h' % zi, '%s - 0.05' % zi)
     barb.setExpression('TaperAngle', ex('atan(cov_bead / (cov_bead_h - 0.05))'))
     drop(b, 'Subtractive', 'BarbInner', '%s - cov_skirt' % sk, '%s - cov_bead_h - 1' % zi, zi)
-    cyl(b, 'Subtractive', 'Hinge', 'cov_hinge_d', '0', 'sw_y', '%s - 1' % zr, 'z_top + cov_proud - cov_hinge')
-    cyl(b, 'Additive', 'Plunger', 'btn_d', '0', 'sw_y', 'sw_top + btn_gap', 'z_top + cov_proud - cov_hinge')
-    cyl(b, 'Subtractive', 'LedWindow', 'cov_win_d', '0', 'led_y', '%s - 1' % zr, 'z_top + cov_proud - cov_win')
+    cyl(b, 'Subtractive', 'Hinge', 'cov_hinge_d', 'sw_x', 'sw_y', '%s - 1' % zr, 'z_top + cov_proud - cov_hinge')
+    cyl(b, 'Additive', 'Plunger', 'btn_d', 'sw_x', 'sw_y', 'sw_top + btn_gap', 'z_top + cov_proud - cov_hinge')
+    cyl(b, 'Subtractive', 'LedWindow', 'cov_win_d', 'led_x', 'led_y', '%s - 1' % zr, 'z_top + cov_proud - cov_win')
     return part, b
 
 
