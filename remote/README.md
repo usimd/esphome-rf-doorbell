@@ -6,7 +6,7 @@ Remote firmware is not part of this directory yet.
 
 ## PCB
 
-`remote.kicad_sch` / `remote.kicad_pcb`: 2-layer, 22 × 44 mm, AISLER rules (`remote.kicad_dru`). The assembled fob is about 29.5 × 77.5 × 16 mm.
+`remote.kicad_sch` / `remote.kicad_pcb`: 2-layer, 22 × 44 mm, AISLER rules (`remote.kicad_dru`). The assembled fob is about 30 × 67 × 16 mm.
 The CR2032 holder sits on the bottom side, rotated 90°. An RFM95W-868S2R (SX1276) sits at the antenna end. Its ANT pad feeds a U.FL receptacle J2 (Linx CONUFL001-SMD-T, Hirose U.FL-R-SMT-1 land pattern) at the top-right corner through a 0.5 mm wide stub (under 1 mm between the pads). The Molex 211140 FPC antenna plugs into J2. The J1 ICSP pogo pads are on the keyring-end edge. Program the board outside the case.
 PIC pin map: RA0 = MOSI, RA1 = SCK, RA2 = NSS, RA4 = DIO0 (TxDone), RA5 = MISO. RA5 is not the MSSP SDI pin, so firmware must bit-bang MISO reads or run TX-only.
 The board was routed with a deterministic hand-routing script, not an autorouter.
@@ -25,11 +25,11 @@ export_prints(doc)      # writes enclosure/keyfob_*.stl
 ```
 
 - **Model structure:** every dimension lives in the `Params` spreadsheet. `Pebble` (outer egg form) and `Cavity` (the same loft inset by `wall`) are PartDesign lofts. `TopShell`, `BottomShell` and `ButtonCover` are App::Parts, each with a PartDesign body that consumes the masters through SubShapeBinders. `PCBA` is reference only.
-- **Antenna:** the FPC stands on edge and is bent into a smooth U (r 9.2 mm) around the antenna end. Its 4.5 mm legs end about 0.6 mm in front of the PCB corners. It sits in a 0.5 mm slot formed by ribs on both shells. `ant_a` > 0 adds an optional sine fold.
+- **Antenna:** the FPC is stuck flat (adhesive side up) to the inside of the top shell, centred, from just past the button cover (`ant_y0`) towards the antenna end. Its last ~8 mm curve down the inside of the nose. It sits about 3 mm above the RFM95W and 5 mm above the board, so expect some detuning and range loss compared with free space. This trade keeps the nose just past the PCB end. The top shell has no front clamp ribs, so they don't cut across the strip. Instead, side clamp C sits at y 18. The closure hooks are split to |x| 5.5–8 mm on both sides of the strip.
 - **Button cover:** a round TPU cover (Ø10 mm) centred on SW1 on the fob axis. The cover sits in a recess in the top shell, on a 0.8 mm seat ledge. A skirt goes down through the opening and ends in a continuous snap ring. The ring is 0.6 mm wide, giving a 0.5 mm undercut. It has a 35° lead-in and a flat shoulder that locks under the shell's inner surface. The cover therefore cannot fall out and can only be removed by pushing it out from inside. The plunger floats 0.1 mm above the SW1 actuator, so the cover does not preload the switch. There is no open gap for moisture. A 0.6 mm flex ring lets the plunger press SW1 (0.1 mm pre-travel gap).
 - **LED spot:** D1 sits on the fob axis 6.8 mm below the button, towards the keyring. It is not under the cover. Instead, a Ø1 mm blind pocket from inside the top shell leaves a 0.4 mm skin over it, so the LED shines through the shell with no hole and no light pipe. The shell is printed outer face down, so the skin is the first two layers. For dark or opaque filament, lower `led_skin` (for example 0.2 or 0.3 mm) or raise `led_spot_d`.
 - **Keyring:** a Ø5.5 hole, with ellipsoid scoops on the top and bottom that thin the tail to a 4.6 mm ring bridge. The tail is solid around them.
-- **Checks:** no shell or cover intersects the PCBA, the antenna or another part. The board is clamped between the support ribs and the clamp ribs. In print orientation, the largest unsupported overhang is the 0.8 mm cover seat ledge. The only bridges are the counterbore and hook-pocket ceilings. The PCB-tab locating posts rise from the floor, and the hook tab merges into the top wall.
+- **Checks:** no shell or cover intersects the PCBA, the antenna or another part. The board is clamped between the support ribs and the clamp ribs. In print orientation, the largest unsupported overhang is the 0.8 mm cover seat ledge. The only bridges are the counterbore and hook-pocket ceilings. The PCB-tab locating posts rise from the floor, and the hook tabs merge into the top wall.
 
 ### Printing
 
@@ -43,8 +43,8 @@ The STLs are already in print orientation. Use 0.2 mm layers and no supports.
 
 ### Assembly
 
-1. Plug the antenna into J2, then bend the FPC into the slot in the bottom shell. Coil the surplus coax flat on top of the RFM95W (3 mm headroom).
+1. Stick the FPC antenna into the top shell: centred, flat on the ceiling from the button cover towards the nose, end pressed down along the nose wall. Plug the coax into J2 and coil the surplus along the side walls, beside the RFM95W.
 2. Drop the PCBA onto the support ribs. The side bumps locate it.
 3. Press the TPU cover into the recess on the top shell from the outside until the snap ring clicks under the shell's inner surface. Push it in evenly all the way around. For extra sealing, add a drop of flexible adhesive.
-4. Hook the front tab of the top shell into the pocket at the antenna end, then close the shell at the tail.
+4. Hook the two front tabs of the top shell into the pockets at the antenna end, then close the shell at the tail.
 5. Fix it with one M2 × 10 self-tapping screw from the bottom, at the keyring end.

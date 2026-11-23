@@ -28,11 +28,11 @@ PARAMS = [
     ('e_t', 6.5, 'top edge rounding depth'),
     ('e_b', 5.5, 'bottom edge rounding depth'),
     ('n', 2.2, 'superellipse exponent of the edge profile'),
-    ('yf', 40.5, 'antenna-end apex'),
+    ('yf', 30.0, 'antenna-end apex (just past the PCB end)'),
     ('yb', -37.0, 'keyring-end apex'),
-    ('Rf', 13.5, 'antenna-end arc radius'),
+    ('Rf', 14.0, 'antenna-end arc radius'),
     ('Rb', 13.0, 'keyring-end arc radius'),
-    ('Rs', 250.0, 'side arc radius'),
+    ('Rs', 150.0, 'side arc radius'),
     ('cf', '=yf - Rf', 'antenna-end arc centre y'),
     ('cb', '=yb + Rb', 'keyring-end arc centre y'),
     ('z_split', 0.0, 'parting plane (board top)'),
@@ -75,18 +75,13 @@ PARAMS = [
     ('scoop_rz', 9.0, 'keyring scoop depth radius (must reach past the outer surface)'),
     ('tail_w', 7.0, 'solid tail half width (keeps the scoops out of the cavity)'),
     ('ring_boss', 8.5, 'keyring hole surround diameter'),
-    ('ant_r', 9.2, 'antenna U-path radius around (0, cf), just inside the nose wall; legs end ~0.5 mm in front of the PCB'),
-    ('ant_a', 0.0, 'optional sine fold amplitude (0: smooth U; FPC bends must stay >= ~5 mm radius)'),
-    ('ant_per', 4.0, 'sine fold periods (only if ant_a > 0)'),
-    ('ant_h', 10.0, 'antenna FPC width (stands on edge)'),
-    ('ant_slot', 0.5, 'antenna slot width'),
-    ('hook_w', 8.0, 'front hook width'),
+    ('ant_h', 10.0, 'antenna FPC width'),
+    ('ant_y0', '=sw_y + cov_rb + 0.5', 'antenna FPC start y (clear of the button cover)'),
+    ('hook_x0', 5.5, 'front hooks inner x (clear of the antenna FPC)'),
+    ('hook_x1', 8.0, 'front hooks outer x (clear of the PCB corners)'),
     ('hook_t', 1.2, 'front hook tab thickness'),
     ('hook_barb', 0.8, 'front hook barb depth (engages ~0.3 mm behind the wall)'),
     ('hook_ro', '=Rf - wall - 0.6', 'front hook outer radius about (0, cf)'),
-    ('ant_rib', 0.8, 'antenna slot rib thickness'),
-    ('ant_rib_h', 2.5, 'antenna slot rib height'),
-    ('ant_z0', -6.3, 'antenna lower edge z'),
     ('ant_len', 38.0, 'antenna FPC length'),
     ('pcb_hw', 11.0, 'PCB half width (KiCad 22 mm)'),
     ('pcb_hl', 22.0, 'PCB half length (KiCad 44 mm)'),
@@ -353,33 +348,40 @@ def _evalf(e):
     return float(getattr(v, 'Value', v))
 
 
-def arc_band(body, kind, name, r_in, r_out, half_w, z0, z1):
-    """Pad/Pocket of a band between two arcs about (0, cf), cut off at x = +-half_w, from z0 to z1."""
+def arc_band(body, kind, name, r_in, r_out, x0, x1, z0, z1):
+    """Pad/Pocket of a band between two arcs about (0, cf) on the antenna side, cut off at x = x0 and
+    x = x1 (x0 < x1), from z0 to z1."""
     V = App.Vector
-    cf, ri, ro, hw = (_evalf(e) for e in ('cf', r_in, r_out, half_w))
+    cf, ri, ro, xa, xb = (_evalf(e) for e in ('cf', r_in, r_out, x0, x1))
     sk = xy_sketch(body, name + 'Sketch', ex(z0 if kind == 'Additive' else z1))
     sk.Visibility = False
-
-    def arc(r):
-        a = math.atan2(math.sqrt(r * r - hw * hw), hw)
-        return Part.ArcOfCircle(Part.Circle(V(0, cf, 0), V(0, 0, 1), r), a, math.pi - a)
-    pr = lambda r, sx: V(sx * hw, cf + math.sqrt(r * r - hw * hw), 0)
-    sk.addGeometry([arc(ro), arc(ri), Part.LineSegment(pr(ro, 1), pr(ri, 1)),
-                    Part.LineSegment(pr(ro, -1), pr(ri, -1))], False)
+    arc = lambda r: Part.ArcOfCircle(Part.Circle(V(0, cf, 0), V(0, 0, 1), r), math.acos(xb / r), math.acos(xa / r))
+    pr = lambda r, x: V(x, cf + math.sqrt(r * r - x * x), 0)
+    sk.addGeometry([arc(ro), arc(ri), Part.LineSegment(pr(ro, xb), pr(ri, xb)),
+                    Part.LineSegment(pr(ro, xa), pr(ri, xa))], False)
     sk.addConstraint([
         Sketcher.Constraint('Coincident', 0, 3, 1, 3), Sketcher.Constraint('PointOnObject', 0, 3, -2),
         Sketcher.Constraint('Coincident', 2, 1, 0, 1), Sketcher.Constraint('Coincident', 2, 2, 1, 1),
         Sketcher.Constraint('Coincident', 3, 1, 0, 2), Sketcher.Constraint('Coincident', 3, 2, 1, 2),
-        Sketcher.Constraint('Vertical', 2), Sketcher.Constraint('Vertical', 3),
-        Sketcher.Constraint('Symmetric', 0, 1, 0, 2, -2)])
-    for c, e in ((Sketcher.Constraint('DistanceY', -1, 1, 0, 3, cf), 'cf'),
-                 (Sketcher.Constraint('Radius', 0, ro), r_out), (Sketcher.Constraint('Radius', 1, ri), r_in),
-                 (Sketcher.Constraint('DistanceX', 3, 1, 2, 1, 2 * hw), '2 * (%s)' % half_w)):
+        Sketcher.Constraint('Vertical', 2), Sketcher.Constraint('Vertical', 3)])
+    cons = [(Sketcher.Constraint('DistanceY', -1, 1, 0, 3, cf), 'cf'),
+            (Sketcher.Constraint('Radius', 0, ro), r_out), (Sketcher.Constraint('Radius', 1, ri), r_in)]
+    for g, x, e in ((2, xb, x1), (3, xa, x0)):
+        if x >= 0:
+            cons.append((Sketcher.Constraint('DistanceX', -1, 1, g, 1, x), e))
+        else:
+            cons.append((Sketcher.Constraint('DistanceX', g, 1, -1, 1, -x), '-(%s)' % e))
+    for c, e in cons:
         sk.setExpression('Constraints[%d]' % sk.addConstraint(c), ex(e))
     f = body.newObject('PartDesign::Pad' if kind == 'Additive' else 'PartDesign::Pocket', name)
     f.Profile = sk
     f.setExpression('Length', ex('(%s) - (%s)' % (z1, z0)))
     return f
+
+
+def sides(x0, x1):
+    """(suffix, x0, x1) of a feature at x0..x1 and its mirror image."""
+    return (('R', x0, x1), ('L', '-(%s)' % x1, '-(%s)' % x0))
 
 
 def disc(body, kind, name, off, z0, z1):
@@ -420,81 +422,42 @@ def new_part(doc, name):
 
 
 # ---------------------------------------------------------------- antenna (FPC bent into a U along the nose wall)
-def antenna_points(ext=0.0):
-    """Antenna centre line: U path (semicircle of radius ant_r about (0, cf) plus straight legs back
-    towards the PCB), optionally with a sine fold of amplitude ant_a; legs sized for length ant_len."""
-    cf, r0, a, per, L = (pv(k) for k in ('cf', 'ant_r', 'ant_a', 'ant_per', 'ant_len'))
+def antenna_path(cav, gap=0.05, thick=0.1):
+    """Two edges (wall side, cavity side) of the FPC section in the plane x = -ant_h / 2: along the
+    cavity ceiling from ant_y0 towards the antenna end, then down the inside of the nose wall, for
+    ant_len. Sliced at the strip edge, where the dome curves down first."""
     V = App.Vector
-
-    def pts(leg, n=900):
-        arc = math.pi * r0
-        tot = 2 * leg + arc
-        out = []
-        for i in range(n + 1):
-            s_ = tot * i / n
-            if s_ < leg:                      # right leg, upwards
-                c, nrm = V(r0, cf - leg + s_, 0), V(1, 0, 0)
-            elif s_ <= leg + arc:             # semicircle, right to left
-                th = (s_ - leg) / r0
-                nrm = V(math.cos(th), math.sin(th), 0)
-                c = V(0, cf, 0) + nrm * r0
-            else:                             # left leg, downwards
-                c, nrm = V(-r0, cf - (s_ - leg - arc), 0), V(-1, 0, 0)
-            out.append(c + nrm * (a * math.sin(2 * math.pi * per * i / n)))
-        return out
-
-    def length(p):
-        return sum((p[i + 1] - p[i]).Length for i in range(len(p) - 1))
-
-    lo, hi = 0.0, 20.0
-    for _ in range(50):
-        mid = (lo + hi) / 2
-        if length(pts(mid)) < L:
-            lo = mid
-        else:
-            hi = mid
-    p = pts(lo)
-    if ext:
-        d0 = (p[0] - p[1]); d0.normalize()
-        d1 = (p[-1] - p[-2]); d1.normalize()
-        p = [p[0] + d0 * ext] + p + [p[-1] + d1 * ext]
-    return p, lo
-
-
-def band(p, o1, o2):
-    """Face between the signed offsets o1 < o2 of the polyline p (square ends)."""
-    s1, s2 = [], []
-    for i in range(len(p)):
-        t = p[min(i + 1, len(p) - 1)] - p[max(i - 1, 0)]
+    x, y0, L = -pv('ant_h') / 2, pv('ant_y0'), pv('ant_len')
+    w = max(cav.Shape.slice(V(1, 0, 0), x), key=lambda w_: w_.Length)
+    pts = w.discretize(Distance=0.1)
+    n = len(pts)
+    i = max((k for k in range(n) if abs(pts[k].y - y0) < 0.2), key=lambda k: pts[k].z)
+    step = 1 if pts[(i + 5) % n].y > pts[i].y else -1
+    out, s_ = [pts[i]], 0.0
+    while s_ < L:
+        i = (i + step) % n
+        s_ += (pts[i] - out[-1]).Length
+        out.append(pts[i])
+    e1, e2 = [], []
+    for k in range(len(out)):
+        t = out[min(k + 1, len(out) - 1)] - out[max(k - 1, 0)]
         t.normalize()
-        nrm = App.Vector(-t.y, t.x, 0)
-        s1.append(p[i] + nrm * o1)
-        s2.append(p[i] + nrm * o2)
+        nrm = V(0, t.z, -t.y)            # walking towards +y first, this points into the cavity
+        e1.append(out[k] + nrm * gap)
+        e2.append(out[k] + nrm * (gap + thick))
+    return e1, e2
+
+
+def make_antenna_ref(doc, cav):
+    """Molex 211140 FPC stuck flat to the inside of the top shell above the PCB, end draped down the nose."""
+    s1, s2 = antenna_path(cav)
     b1 = Part.BSplineCurve(); b1.approximate(s1, Tolerance=0.005)
     b2 = Part.BSplineCurve(); b2.approximate(s2[::-1], Tolerance=0.005)
-    w = Part.Wire([b1.toShape(), Part.makeLine(s1[-1], s2[-1]), b2.toShape(), Part.makeLine(s2[0], s1[0])])
-    return Part.Face(w)
-
-
-def make_antenna_refs(doc):
-    z0, h, slot, rib, rh = (pv(k) for k in ('ant_z0', 'ant_h', 'ant_slot', 'ant_rib', 'ant_rib_h'))
-    zb, zt = pv('z_bot'), pv('z_top')
-    path, leg = antenna_points()
-    fpc = band(path, -0.075, 0.075).extrude(App.Vector(0, 0, h))
-    fpc.translate(App.Vector(0, 0, z0))
+    face = Part.Face(Part.Wire([b1.toShape(), Part.makeLine(s1[-1], s2[-1]), b2.toShape(), Part.makeLine(s2[0], s1[0])]))
     ant = doc.addObject('Part::Feature', 'Antenna')
-    ant.Shape = fpc
-    ant.Label = 'Antenna (Molex 211140, U-bent r%.1f, legs %.1f mm)' % (pv('ant_r'), leg)
-    walls = Part.makeCompound([band(path, slot / 2, slot / 2 + rib), band(path, -slot / 2 - rib, -slot / 2)])
-    lo = walls.extrude(App.Vector(0, 0, (z0 + rh) - (zb - 1)))
-    lo.translate(App.Vector(0, 0, zb - 1))
-    hi = walls.extrude(App.Vector(0, 0, (zt + 1) - (z0 + h - rh)))
-    hi.translate(App.Vector(0, 0, z0 + h - rh))
-    r_lo = doc.addObject('Part::Feature', 'AntennaRibsLow'); r_lo.Shape = lo
-    r_hi = doc.addObject('Part::Feature', 'AntennaRibsHigh'); r_hi.Shape = hi
-    for o in (r_lo, r_hi):
-        o.Visibility = False
-    return ant, r_lo, r_hi
+    ant.Shape = face.extrude(App.Vector(pv('ant_h'), 0, 0))
+    ant.Label = 'Antenna (Molex 211140, flat under the top shell from y %.1f)' % s1[0].y
+    return ant
 
 
 # ---------------------------------------------------------------- shells
@@ -506,7 +469,7 @@ def common_start(body, peb, cav):
     boolean(body, 'Hollow', 'Cut', cr)
 
 
-def make_bottom(doc, peb, cav, ribs_lo):
+def make_bottom(doc, peb, cav):
     part, b = new_part(doc, 'BottomShell')
     common_start(b, peb, cav)
     box(b, 'Subtractive', 'SplitCut', '-60', '60', '-60', '60', 'z_split', 'z_top + 5')
@@ -531,7 +494,6 @@ def make_bottom(doc, peb, cav, ribs_lo):
     cyl(b, 'Additive', 'ScrewBoss', 'boss_d', '0', 'screw_y', 'z_bot - 1', 'z_split')
     cyl(b, 'Additive', 'RingBoss', 'ring_boss', '0', 'ring_y', 'z_bot - 1', 'z_split')
     box(b, 'Additive', 'TailFill', '-tail_w', 'tail_w', 'yb - 1', 'ring_y + 3', 'z_bot - 1', 'z_split')
-    boolean(b, 'AntennaRibs', 'Fuse', binder(b, 'AntennaRibsLowRef', ribs_lo))
     boolean(b, 'Trim', 'Common', binder(b, b.Name + 'TrimRef', peb))
     sk = ring(b, 'Tongue', 'wall / 2 + lip_tol', 'wall')
     pad = b.newObject('PartDesign::Pad', 'Tongue')
@@ -541,28 +503,28 @@ def make_bottom(doc, peb, cav, ribs_lo):
     cyl(b, 'Subtractive', 'ScrewHead', 'screw_head', '0', 'screw_y', 'z_bot - 1', 'sw_top - 0.4 - screw_len')
     cyl(b, 'Subtractive', 'RingHole', 'ring_d', '0', 'ring_y', 'z_bot - 1', 'z_split + 1')
     ellipsoid(b, 'Subtractive', 'RingScoop', 'scoop_rx', 'scoop_ry', 'scoop_rz', '0', 'scoop_y', 'z_split - ring_bar_b - scoop_rz')
-    arc_band(b, 'Subtractive', 'HookPocket', 'hook_ro - 0.1', 'hook_ro + hook_barb + 0.2', 'hook_w / 2 + 0.3', '-2.8', '-1.7')
+    for n, x0, x1 in sides('hook_x0 - 0.3', 'hook_x1 + 0.3'):
+        arc_band(b, 'Subtractive', 'HookPocket' + n, 'hook_ro - 0.1', 'hook_ro + hook_barb + 0.2', x0, x1, '-2.8', '-1.7')
     return part, b
 
 
-def make_top(doc, peb, cav, ribs_hi):
+def make_top(doc, peb, cav):
     part, b = new_part(doc, 'TopShell')
     common_start(b, peb, cav)
     box(b, 'Subtractive', 'SplitCut', '-60', '60', '-60', '60', 'z_bot - 5', 'z_split')
     for s, n in ((1, 'R'), (-1, 'L')):
         X = (lambda a, c: (a, c)) if s > 0 else (lambda a, c: ('-(%s)' % c, '-(%s)' % a))
-        for yy, tag in (('2', 'A'), ('-8', 'B'), ('14', 'C')):
+        for yy, tag in (('2', 'A'), ('-8', 'B'), ('18', 'C')):
             x0, x1 = X('pcb_hw - 0.8', 'pcb_hw + 6')
             box(b, 'Additive', 'Clamp%s%s' % (tag, n), x0, x1, '%s - rib_w / 2' % yy, '%s + rib_w / 2' % yy, 'z_split', 'z_top + 1')
         xx = '%send_rib_x' % ('' if s > 0 else '-')
-        box(b, 'Additive', 'ClampFront%s' % n, '%s - rib_w / 2' % xx, '%s + rib_w / 2' % xx, 'pcb_hl - 0.4', 'pcb_hl + 6', 'z_split', 'z_top + 1')
         box(b, 'Additive', 'ClampRear%s' % n, '%s - rib_w / 2' % xx, '%s + rib_w / 2' % xx, '-pcb_hl - 6', '-pcb_hl + 0.8', 'z_split', 'z_top + 1')
     cyl(b, 'Additive', 'ScrewBoss', 'boss_d', '0', 'screw_y', 'z_split', 'z_top + 1')
     cyl(b, 'Additive', 'RingBoss', 'ring_boss', '0', 'ring_y', 'z_split', 'z_top + 1')
     box(b, 'Additive', 'TailFill', '-tail_w', 'tail_w', 'yb - 1', 'ring_y + 3', 'z_split', 'z_top + 1')
-    arc_band(b, 'Additive', 'HookTab', 'hook_ro - hook_t', 'hook_ro', 'hook_w / 2', '-2.6', 'z_top + 1')
-    arc_band(b, 'Additive', 'HookBarb', 'hook_ro - 0.1', 'hook_ro + hook_barb', 'hook_w / 2', '-2.6', '-1.9')
-    boolean(b, 'AntennaRibs', 'Fuse', binder(b, 'AntennaRibsHighRef', ribs_hi))
+    for n, x0, x1 in sides('hook_x0', 'hook_x1'):
+        arc_band(b, 'Additive', 'HookTab' + n, 'hook_ro - hook_t', 'hook_ro', x0, x1, '-2.6', 'z_top + 1')
+        arc_band(b, 'Additive', 'HookBarb' + n, 'hook_ro - 0.1', 'hook_ro + hook_barb', x0, x1, '-2.6', '-1.9')
     boolean(b, 'Trim', 'Common', binder(b, b.Name + 'TrimRef', peb))
     sk = ring(b, 'Groove', 'wall / 2', 'wall + 0.5')
     pk = b.newObject('PartDesign::Pocket', 'Groove')
@@ -604,13 +566,11 @@ def build_all(with_pcba=True):
     doc = build_masters()
     if with_pcba:
         import_pcba(doc)
-    ant, rlo, rhi = make_antenna_refs(doc)
-    ref = doc.addObject('App::Part', 'AntennaRef')
-    for o in (ant, rlo, rhi):
-        ref.addObject(o)
     peb, cav = doc.Pebble, doc.Cavity
-    make_bottom(doc, peb, cav, rlo)
-    make_top(doc, peb, cav, rhi)
+    ref = doc.addObject('App::Part', 'AntennaRef')
+    ref.addObject(make_antenna_ref(doc, cav))
+    make_bottom(doc, peb, cav)
+    make_top(doc, peb, cav)
     make_cover(doc)
     peb.Visibility = False
     doc.recompute()

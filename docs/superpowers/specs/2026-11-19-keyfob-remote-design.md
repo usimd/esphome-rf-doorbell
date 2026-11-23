@@ -100,23 +100,25 @@ ERC must report 0 errors; unconnected pins carry explicit no-connect flags.
 Document `remote/remote.FCStd`, structured as:
 
 - `Params` spreadsheet with aliases driving every dimension (outer length/width/
-  height ≈ 77.5 × 29.5 × 16 mm, wall 1.6 mm, clearances, PCB thickness/z,
-  button/LED positions, antenna bend radius, screw sizes).
+  height ≈ 67 × 30 × 16 mm, wall 1.6 mm, clearances, PCB thickness/z,
+  button/LED positions, antenna strip position, screw sizes).
 - `PCBA` (App::Part) — KicadStepUp import of `remote.kicad_pcb`, reference only.
 - `Pebble` (PartDesign Body) — master outer form: additive loft through
   superellipse sections for a domed top and bottom with smooth sides.
 - `TopShell`, `BottomShell` (Bodies) — SubShapeBinder of `Pebble`, hollowed,
   split at the parting plane, tongue-and-groove lip, PCB clamping ribs.
-- Closure: hook tab at the antenna end, one M2 self-tapping screw near the
+- Closure: two hook tabs at the antenna end (either side of the antenna strip), one M2 self-tapping screw near the
   keyring end; opening gives battery access.
 - Integrated keyring loop at the PCB end (keys kept away from the antenna).
 - `ButtonCover` (Body) — round TPU cover centred on SW1, snap ring under the
   shell, flex ring and plunger onto SW1.
 - LED spot: no light pipe or hole; a blind pocket from inside the top shell
   leaves a thin skin (`led_skin`) over D1 that the LED shines through.
-- Antenna: FPC adhered along the curved inner end wall of the top shell (bend
-  radius parameterised); surplus cable coiled in printed clips; ≥5 mm from
-  battery/ground copper.
+- Antenna: FPC adhered flat to the inside of the top shell above the PCB (about
+  5 mm above ground copper, 3 mm above the RFM95W), end curving down the nose;
+  surplus coax coiled along the side walls. This is a trade for a nose only just
+  past the PCB: it gives up some antenna efficiency, to be checked by RSSI at
+  the base.
 - Verification: interference check (shells ∩ PCBA = empty, button travel
   clear), screenshots, print orientation without supports for the shells.
 - Export STL/3MF per printed part to `remote/enclosure/`.
