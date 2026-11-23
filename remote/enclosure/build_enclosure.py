@@ -40,15 +40,16 @@ PARAMS = [
     ('lip_tol', 0.15, 'tongue/groove clearance'),
     ('rib_w', 1.2, 'rib width'),
     ('sw_x', 0.0, 'SW1 actuator x'),
-    ('sw_y', -14.3, 'SW1 actuator y'),
+    ('sw_y', -14.0, 'SW1 actuator y'),
     ('sw_top', 4.4, 'SW1 actuator top z'),
     ('btn_d', 4.0, 'cover plunger diameter'),
     ('btn_gap', 0.1, 'plunger-to-actuator gap'),
-    ('led_x', 4.5, 'D1 x'),
-    ('led_y', -15.6, 'D1 y'),
+    ('led_x', 0.0, 'D1 x (on the fob axis, keyring side of the button)'),
+    ('led_y', -20.8, 'D1 y'),
     ('led_top', 1.1, 'D1 top z'),
-    ('cov_rb', 5.8, 'TPU cover radius around the button'),
-    ('cov_rl', 3.5, 'TPU cover radius around the LED'),
+    ('led_spot_d', 1.0, 'blind pocket diameter over D1 (inside the top shell)'),
+    ('led_skin', 0.4, 'shell skin left over D1 (the LED shines through it)'),
+    ('cov_rb', 5.0, 'TPU cover radius around the button'),
     ('cov_rec', 0.8, 'cover recess depth in the top shell'),
     ('cov_proud', 0.4, 'cover height above the shell surface'),
     ('cov_clr', 0.1, 'cover-to-recess clearance'),
@@ -58,8 +59,6 @@ PARAMS = [
     ('cov_bead_h', 0.9, 'snap barb height below the shell inner surface (tapered lead-in)'),
     ('cov_hinge', 0.6, 'flex ring thickness around the plunger'),
     ('cov_hinge_d', 6.4, 'flex ring outer diameter'),
-    ('cov_win', 0.5, 'cover thickness over the LED'),
-    ('cov_win_d', 2.4, 'LED window diameter'),
     ('screw_y', -25.6, 'M2 closure screw y'),
     ('screw_pilot', 1.6, 'M2 self-tapping pilot hole'),
     ('screw_clear', 2.4, 'M2 clearance hole'),
@@ -383,40 +382,18 @@ def arc_band(body, kind, name, r_in, r_out, half_w, z0, z1):
     return f
 
 
-def drop(body, kind, name, off, z0, z1):
-    """Pad/Pocket of the cover outline (hull of circles at the button and the LED) offset by `off`."""
-    V = App.Vector
-    sx, sy, lx, ly, rb, rl, o = (_evalf(e) for e in ('sw_x', 'sw_y', 'led_x', 'led_y', 'cov_rb', 'cov_rl', off))
-    rb, rl = rb + o, rl + o
-    cb, cl = V(sx, sy, 0), V(lx, ly, 0)
-    u = cl - cb
-    D = u.Length
-    u = u * (1 / D)
-    w = V(-u.y, u.x, 0)
-    k = (rb - rl) / D
-    s = math.sqrt(1 - k * k)
-    n1, n2 = u * k + w * s, u * k - w * s      # outward normals of the two tangent lines
-    a1, a2 = math.atan2(n1.y, n1.x), math.atan2(n2.y, n2.x)
-    a2 = a2 if a2 > a1 else a2 + 2 * math.pi
+def disc(body, kind, name, off, z0, z1):
+    """Pad/Pocket of the round cover outline (circle of radius cov_rb about the button) offset by `off`."""
+    sx, sy, r = (_evalf(e) for e in ('sw_x', 'sw_y', 'cov_rb + (%s)' % off))
     sk = xy_sketch(body, name + 'Sketch', ex(z0 if kind == 'Additive' else z1))
     sk.Visibility = False
-    sk.addGeometry([
-        Part.ArcOfCircle(Part.Circle(cb, V(0, 0, 1), rb), a1, a2),
-        Part.LineSegment(cb + n2 * rb, cl + n2 * rl),
-        Part.ArcOfCircle(Part.Circle(cl, V(0, 0, 1), rl), a2, a1 + 2 * math.pi),
-        Part.LineSegment(cl + n1 * rl, cb + n1 * rb)], False)
-    sk.addConstraint([
-        Sketcher.Constraint('Tangent', 0, 2, 1, 1), Sketcher.Constraint('Tangent', 1, 2, 2, 1),
-        Sketcher.Constraint('Tangent', 2, 2, 3, 1), Sketcher.Constraint('Tangent', 3, 2, 0, 1)])
+    sk.addGeometry(Part.Circle(App.Vector(sx, sy, 0), App.Vector(0, 0, 1), r), False)
     cons = [(Sketcher.Constraint('DistanceY', -1, 1, 0, 3, sy), 'sw_y'),
-            (Sketcher.Constraint('DistanceY', -1, 1, 2, 3, ly), 'led_y'),
-            (Sketcher.Constraint('Radius', 0, rb), 'cov_rb + (%s)' % off),
-            (Sketcher.Constraint('Radius', 2, rl), 'cov_rl + (%s)' % off)]
-    for g, x, e in ((0, sx, 'sw_x'), (2, lx, 'led_x')):
-        if abs(x) < 1e-9:
-            sk.addConstraint(Sketcher.Constraint('PointOnObject', g, 3, -2))
-        else:
-            cons.append((Sketcher.Constraint('DistanceX', -1, 1, g, 3, x), e))
+            (Sketcher.Constraint('Radius', 0, r), 'cov_rb + (%s)' % off)]
+    if abs(sx) < 1e-9:
+        sk.addConstraint(Sketcher.Constraint('PointOnObject', 0, 3, -2))
+    else:
+        cons.append((Sketcher.Constraint('DistanceX', -1, 1, 0, 3, sx), 'sw_x'))
     for c, e in cons:
         sk.setExpression('Constraints[%d]' % sk.addConstraint(c), ex(e))
     f = body.newObject('PartDesign::Pad' if kind == 'Additive' else 'PartDesign::Pocket', name)
@@ -592,31 +569,34 @@ def make_top(doc, peb, cav, ribs_hi):
     pk.Profile = sk
     pk.Reversed = True
     pk.setExpression('Length', ex('lip_h + lip_tol'))
-    drop(b, 'Subtractive', 'CoverRecess', 'cov_clr', 'z_top - cov_rec', 'z_top + 1')
-    drop(b, 'Subtractive', 'CoverOpening', '-cov_band', 'z_split', 'z_top')
+    disc(b, 'Subtractive', 'CoverRecess', 'cov_clr', 'z_top - cov_rec', 'z_top + 1')
+    disc(b, 'Subtractive', 'CoverOpening', '-cov_band', 'z_split', 'z_top')
     cyl(b, 'Subtractive', 'ScrewPilot', 'screw_pilot', '0', 'screw_y', 'z_split - 1', 'sw_top - 0.2')
     cyl(b, 'Subtractive', 'RingHole', 'ring_d', '0', 'ring_y', 'z_split - 1', 'z_top + 1')
     ellipsoid(b, 'Subtractive', 'RingScoop', 'scoop_rx', 'scoop_ry', 'scoop_rz', '0', 'scoop_y', 'z_split + ring_bar_t + scoop_rz')
+    # D1 shines through a thin skin: blind pocket from inside, depth from the outer surface height over the LED
+    x, y = pv('led_x'), pv('led_y')
+    z_out = peb.Shape.common(Part.makeLine(App.Vector(x, y, -50), App.Vector(x, y, 50))).BoundBox.ZMax
+    cyl(b, 'Subtractive', 'LedSpot', 'led_spot_d', 'led_x', 'led_y', 'z_split', '%.3f - led_skin' % z_out)
     return part, b
 
 
 def make_cover(doc):
-    """TPU cover over button and LED: sits on a seat ledge in the top-shell recess, a skirt with a snap
-    barb hooks under the shell from inside; flex ring around the plunger, thinned LED window."""
+    """Round TPU cover over the button: sits on a seat ledge in the top-shell recess, a skirt with a snap
+    barb hooks under the shell from inside; flex ring around the plunger."""
     part, b = new_part(doc, 'ButtonCover')
     zr = 'z_top - cov_rec'
-    drop(b, 'Additive', 'Plate', '0', zr, 'z_top + cov_proud')
+    disc(b, 'Additive', 'Plate', '0', zr, 'z_top + cov_proud')
     zi = 'z_top - wall'  # shell inner surface under the recess
     sk = '-cov_band - cov_clr'
-    drop(b, 'Additive', 'Skirt', sk, '%s - cov_bead_h' % zi, zr)
-    drop(b, 'Subtractive', 'SkirtInner', '%s - cov_skirt' % sk, '%s - cov_bead_h - 1' % zi, zr)
+    disc(b, 'Additive', 'Skirt', sk, '%s - cov_bead_h' % zi, zr)
+    disc(b, 'Subtractive', 'SkirtInner', '%s - cov_skirt' % sk, '%s - cov_bead_h - 1' % zi, zr)
     # tapered from flush with the skirt at the bottom (lead-in) to full width at the flat shoulder
-    barb = drop(b, 'Additive', 'Barb', sk, '%s - cov_bead_h' % zi, '%s - 0.05' % zi)
+    barb = disc(b, 'Additive', 'Barb', sk, '%s - cov_bead_h' % zi, '%s - 0.05' % zi)
     barb.setExpression('TaperAngle', ex('atan(cov_bead / (cov_bead_h - 0.05))'))
-    drop(b, 'Subtractive', 'BarbInner', '%s - cov_skirt' % sk, '%s - cov_bead_h - 1' % zi, zi)
+    disc(b, 'Subtractive', 'BarbInner', '%s - cov_skirt' % sk, '%s - cov_bead_h - 1' % zi, zi)
     cyl(b, 'Subtractive', 'Hinge', 'cov_hinge_d', 'sw_x', 'sw_y', '%s - 1' % zr, 'z_top + cov_proud - cov_hinge')
     cyl(b, 'Additive', 'Plunger', 'btn_d', 'sw_x', 'sw_y', 'sw_top + btn_gap', 'z_top + cov_proud - cov_hinge')
-    cyl(b, 'Subtractive', 'LedWindow', 'cov_win_d', 'led_x', 'led_y', '%s - 1' % zr, 'z_top + cov_proud - cov_win')
     return part, b
 
 

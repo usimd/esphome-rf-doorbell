@@ -26,7 +26,8 @@ export_prints(doc)      # writes enclosure/keyfob_*.stl
 
 - **Model structure:** every dimension lives in the `Params` spreadsheet. `Pebble` (outer egg form) and `Cavity` (the same loft inset by `wall`) are PartDesign lofts. `TopShell`, `BottomShell` and `ButtonCover` are App::Parts, each with a PartDesign body that consumes the masters through SubShapeBinders. `PCBA` is reference only.
 - **Antenna:** the FPC stands on edge and is bent into a smooth U (r 9.2 mm) around the antenna end. Its 4.5 mm legs end about 0.6 mm in front of the PCB corners. It sits in a 0.5 mm slot formed by ribs on both shells. `ant_a` > 0 adds an optional sine fold.
-- **Button cover:** a teardrop-shaped TPU cover over both SW1 and D1. The cover sits in a recess in the top shell, on a 0.8 mm seat ledge. A skirt goes down through the opening and ends in a continuous snap ring. The ring is 0.6 mm wide, giving a 0.5 mm undercut. It has a 35° lead-in and a flat shoulder that locks under the shell's inner surface. The cover therefore cannot fall out and can only be removed by pushing it out from inside. The plunger floats 0.1 mm above the SW1 actuator, so the cover does not preload the switch. There is no open gap for moisture. A 0.6 mm flex ring lets the plunger press SW1 (0.1 mm pre-travel gap). The cover is thinned to 0.5 mm over the LED so the LED shines through; there is no separate light pipe. Use natural or translucent TPU.
+- **Button cover:** a round TPU cover (Ø10 mm) centred on SW1 on the fob axis. The cover sits in a recess in the top shell, on a 0.8 mm seat ledge. A skirt goes down through the opening and ends in a continuous snap ring. The ring is 0.6 mm wide, giving a 0.5 mm undercut. It has a 35° lead-in and a flat shoulder that locks under the shell's inner surface. The cover therefore cannot fall out and can only be removed by pushing it out from inside. The plunger floats 0.1 mm above the SW1 actuator, so the cover does not preload the switch. There is no open gap for moisture. A 0.6 mm flex ring lets the plunger press SW1 (0.1 mm pre-travel gap).
+- **LED spot:** D1 sits on the fob axis 6.8 mm below the button, towards the keyring. It is not under the cover. Instead, a Ø1 mm blind pocket from inside the top shell leaves a 0.4 mm skin over it, so the LED shines through the shell with no hole and no light pipe. The shell is printed outer face down, so the skin is the first two layers. For dark or opaque filament, lower `led_skin` (for example 0.2 or 0.3 mm) or raise `led_spot_d`.
 - **Keyring:** a Ø5.5 hole, with ellipsoid scoops on the top and bottom that thin the tail to a 4.6 mm ring bridge. The tail is solid around them.
 - **Checks:** no shell or cover intersects the PCBA, the antenna or another part. The board is clamped between the support ribs and the clamp ribs. In print orientation, the largest unsupported overhang is the 0.8 mm cover seat ledge. The only bridges are the counterbore and hook-pocket ceilings. The PCB-tab locating posts rise from the floor, and the hook tab merges into the top wall.
 
@@ -38,7 +39,7 @@ The STLs are already in print orientation. Use 0.2 mm layers and no supports.
 |---|---|---|
 | `keyfob_topshell.stl` | PETG/PLA | outer face down |
 | `keyfob_bottomshell.stl` | PETG/PLA | outer face down |
-| `keyfob_buttoncover.stl` | TPU 95A, natural/translucent | outer face down |
+| `keyfob_buttoncover.stl` | TPU 95A, any colour | outer face down |
 
 ### Assembly
 

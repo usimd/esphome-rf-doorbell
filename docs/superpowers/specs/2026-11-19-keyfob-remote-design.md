@@ -83,7 +83,8 @@ ERC must report 0 errors; unconnected pins carry explicit no-connect flags.
   vias drop into the cell contact pad.
 - Routing is deterministic (hand-routing script, no autorouter); J1 sits on
   the keyring-end edge.
-- Top: SW1 at the thumb position with D1 beside it; the RFM95W fills the
+- Top: SW1 at the thumb position on the fob axis, D1 on the axis 6.8 mm below it
+  (keyring side, between SW1 and J1); the RFM95W fills the
   antenna end with its ANT pad at the top right and J2 directly above it;
   C5 near the button; U2 and passives grouped; J1 pogo pads near an edge.
 - No screws through the PCB: it is clamped between shell ribs; two edge bumps
@@ -109,9 +110,10 @@ Document `remote/remote.FCStd`, structured as:
 - Closure: hook tab at the antenna end, one M2 self-tapping screw near the
   keyring end; opening gives battery access.
 - Integrated keyring loop at the PCB end (keys kept away from the antenna).
-- `ButtonCap` (Body) — thumb-dished cap with retaining flange and plunger onto
-  SW1.
-- `LightPipe` (Body) — clear-printed pin above D1.
+- `ButtonCover` (Body) — round TPU cover centred on SW1, snap ring under the
+  shell, flex ring and plunger onto SW1.
+- LED spot: no light pipe or hole; a blind pocket from inside the top shell
+  leaves a thin skin (`led_skin`) over D1 that the LED shines through.
 - Antenna: FPC adhered along the curved inner end wall of the top shell (bend
   radius parameterised); surplus cable coiled in printed clips; ≥5 mm from
   battery/ground copper.
