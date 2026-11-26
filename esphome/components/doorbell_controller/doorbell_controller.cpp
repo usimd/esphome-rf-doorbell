@@ -272,6 +272,10 @@ bool DoorbellControllerComponent::setup_adc_channel_(uint8_t pin, AdcChannel &ou
     return false;
   }
   out.channel = channel;
+  // PM_SLP_DISABLE_GPIO swaps pins to a sleep config with pulls; keep ADC pins high-Z.
+  gpio_sleep_sel_dis(static_cast<gpio_num_t>(pin));
+  gpio_pullup_dis(static_cast<gpio_num_t>(pin));
+  gpio_pulldown_dis(static_cast<gpio_num_t>(pin));
 
   adc_cali_curve_fitting_config_t cali_config = {};
   cali_config.unit_id = ADC_UNIT_1;
