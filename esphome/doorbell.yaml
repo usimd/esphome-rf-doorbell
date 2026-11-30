@@ -215,6 +215,7 @@ doorbell_controller:
     inverted: true
   supply_sense_enable_pin: GPIO6
   supply_adc_pin: 0
+  # R8 removed on Rev4 (IO0/IO1 shorted under U1); kept to hold IO1 high-Z.
   vprog_adc_pin: 1
   bell_wakeup_pin:
     number: GPIO4
@@ -241,8 +242,6 @@ doorbell_controller:
       hold_state: true
   supply_voltage:
     name: "Supply Voltage"
-  charge_current:
-    name: "Charge Current"
   wiper_value:
     name: "Digipot Wiper Value"
     disabled_by_default: true
