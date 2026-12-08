@@ -3411,7 +3411,7 @@
 				)
 			)
 		)
-		(property "Footprint" "lib:SW_TS110926045"
+		(property "Footprint" "Button_Switch_SMD:SW_SPST_PTS647_Sx50"
 			(at 152.4 34.29 0)
 			(hide yes)
 			(show_name no)
