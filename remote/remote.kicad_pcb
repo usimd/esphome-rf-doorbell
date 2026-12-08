@@ -1866,17 +1866,6 @@
 			(uuid "78905726-c35e-4bec-afbc-61d2839ce4eb")
 		)
 		(embedded_fonts no)
-		(model "${KIPRJMOD}/../lib/SW_TS110926045.step"
-			(offset
-				(xyz 0 0 0)
-			)
-			(scale
-				(xyz 1 1 1)
-			)
-			(rotate
-				(xyz 0 0 0)
-			)
-		)
 	)
 	(footprint "Resistor_SMD:R_0402_1005Metric"
 		(layer "F.Cu")
@@ -3676,6 +3665,7 @@
 			(effects
 				(font
 					(size 1.27 1.27)
+					(thickness 0.15)
 				)
 			)
 		)
