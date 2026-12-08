@@ -50,7 +50,3 @@ Check a received packet: `tools/provision.py decode --keyfile keys/<name>.json <
 | 0x000–0x77F | Firmware |
 | 0x780–0x79F | Identity: magic `0x4B`, ID (4), key (16) |
 | 0x7A0–0x7FF | Counter journal, 6 rows |
-
-## Bring-up test
-
-`bringup/` holds the hardware bring-up test (SPI, radio, button) used on the first boards.
