@@ -58,3 +58,6 @@ Thumbs.db
 *.log
 
 datasheets/
+
+# CI/local KiCad exports (scripts/kicad-export.sh)
+/out/

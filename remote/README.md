@@ -5,6 +5,9 @@ Firmware and provisioning: `firmware/README.md`.
 
 ## PCB
 
+Order: [AISLER project "ESPHome Doorbell Remote"](https://aisler.net/p/ZAZDKRRY).
+Fabrication files are attached to each release as `pcb-remote-<version>.zip`.
+
 `remote.kicad_sch` / `remote.kicad_pcb`: 2-layer, 22 × 44 mm, AISLER rules. PIC12LF1552 with an RFM95W-868S2R (SX1276), CR2032 holder on the bottom, U.FL J2 for the Molex 211140 FPC antenna, J1 ICSP pogo pads at the keyring end.
 Radio: 868.3 MHz LoRa, SF9, BW125, +10 dBm, shared with the base.
 

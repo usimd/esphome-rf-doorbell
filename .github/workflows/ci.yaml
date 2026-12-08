@@ -1,96 +1,138 @@
-name: Test and build
+name: CI
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  XC8_VERSION: '3.10'
+  # Microchip device family pack for the PIC12LF1552, pinned for reproducible
+  # release builds. "latest" resolves the newest version from the pack index.
+  DFP_NAME: PIC12-16F1xxx_DFP
+  DFP_VERSION: '1.10.270'
 
 jobs:
-  build-esphome-firmware:
+  host-tests:
+    name: Host tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - name: Set up Python
-        uses: actions/setup-python@v4
-        with:
-          python-version: '3.13'
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r esphome/requirements.txt
-          export DOORBELL_API_ENCRYPTION_KEY=$(openssl rand 32 | base64 -)
-          export DOORBELL_OTA_PASSWORD=$(uuidgen)
-          envsubst < .github/workflows/secrets-ci.yaml > esphome/secrets.yaml
-
-      - name: Test bell wakeup cooldown
+      - name: Bell wakeup cooldown
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -I. tests/test_bell_wakeup.cpp -o /tmp/bell-wakeup-test
           /tmp/bell-wakeup-test
 
-      - name: Test LoRa packet authentication
+      - name: LoRa packet authentication (base)
         run: |
-          g++ -std=c++17 -Wall -Wextra -Werror -Iesphome/components/lora_link esphome/components/lora_link/test/lora_auth_test.cpp -o /tmp/lora-auth-test
+          g++ -std=c++17 -Wall -Wextra -Werror -Iesphome/components/lora_link \
+            esphome/components/lora_link/test/lora_auth_test.cpp -o /tmp/lora-auth-test
           /tmp/lora-auth-test
 
-      - name: Run ESPHome build
-        working-directory: esphome
+      - name: LoRa packet vectors (keyfob C vs. Python reference)
+        run: make -C remote/firmware test
+
+  esphome:
+    name: ESPHome firmware
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: esphome/requirements.txt
+
+      - name: Install ESPHome
+        run: pip install -r esphome/requirements.txt
+
+      - name: Create CI secrets
         run: |
-          esphome compile doorbell.yaml
+          export DOORBELL_API_ENCRYPTION_KEY=$(openssl rand 32 | base64 -)
+          export DOORBELL_OTA_PASSWORD=$(uuidgen)
+          envsubst < .github/ci/secrets.yaml > esphome/secrets.yaml
 
-      - name: Upload ESPHome external components
-        uses: actions/upload-artifact@v4
+      - uses: actions/cache@v6
         with:
-          name: esphome-components
-          path: esphome/components/
+          path: ~/.platformio
+          key: platformio-${{ hashFiles('esphome/requirements.txt') }}
 
-  kicad-base-test:
+      - name: Validate config
+        working-directory: esphome
+        run: esphome config doorbell.yaml > /dev/null
+
+      - name: Compile
+        working-directory: esphome
+        run: esphome compile doorbell.yaml
+
+  keyfob-firmware:
+    name: Keyfob firmware (XC8)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - uses: sparkengineering/kicad-action@v4
+      - name: Set up XC8
+        id: xc8
+        uses: usimd/setup-xc-action@v1
         with:
-          kicad_sch: base/esphome-rf-doorbell.kicad_sch
-          sch_pdf: true
-          sch_bom: true
-          sch_erc: true
-          pcb_drc: false
-          kicad_pcb: base/esphome-rf-doorbell.kicad_pcb
-          pcb_gerbers: true
+          compiler: xc8
+          version: ${{ env.XC8_VERSION }}
 
-      - name: Upload base PCB artifacts
-        uses: actions/upload-artifact@v4
+      - name: Fetch device family pack
+        id: dfp
+        run: python3 .github/ci/fetch_dfp.py "$DFP_NAME" "$DFP_VERSION" "$RUNNER_TEMP/dfp"
+
+      - name: Build
+        run: |
+          make -C remote/firmware XC8="$(command -v xc8-cc)" DFP="${{ steps.dfp.outputs.path }}"
+          cat > remote/firmware/build/BUILDINFO.txt <<EOF
+          commit: ${GITHUB_SHA}
+          xc8: ${XC8_VERSION}
+          dfp: ${DFP_NAME} ${{ steps.dfp.outputs.version }}
+          EOF
+          cat remote/firmware/build/BUILDINFO.txt
+
+      - uses: actions/upload-artifact@v7
         with:
-          name: base-pcb
+          name: keyfob-firmware
           path: |
-            base/sch.pdf
-            base/bom.csv
-            base/gbr.zip
+            remote/firmware/build/keyfob.hex
+            remote/firmware/build/BUILDINFO.txt
+          if-no-files-found: error
 
-      - name: Upload base ERC/DRC reports on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: base-pcb-reports
-          path: |
-            base/*.rpt
-
-  upload-release-artifacts:
+  kicad:
+    name: KiCad ${{ matrix.board }}
     runs-on: ubuntu-latest
-    needs:
-      - build-esphome-firmware
-      - kicad-base-test
+    container:
+      image: kicad/kicad:10.0
+      options: --user root
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - board: base
+            project: base/esphome-rf-doorbell.kicad_pro
+          - board: remote
+            project: remote/remote.kicad_pro
     steps:
-      - name: Download all artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: artifacts
+      - uses: actions/checkout@v7
 
-      - name: Display artifact structure
-        run: ls -laR artifacts/
+      - name: ERC, DRC and fabrication outputs
+        run: HOME=/tmp scripts/kicad-export.sh ${{ matrix.project }} out/${{ matrix.board }}
 
-      - name: Upload consolidated release artifacts
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
+        if: always()
         with:
-          name: esphome-rf-doorbell-release
-          path: artifacts/
+          name: pcb-${{ matrix.board }}
+          path: out/${{ matrix.board }}/
+          if-no-files-found: error

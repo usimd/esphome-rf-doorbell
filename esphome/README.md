@@ -13,14 +13,15 @@ From the repository root:
 .venv/bin/esphome compile esphome/doorbell.yaml
 ```
 
-The toolchain is pinned to ESPHome **2026.11.0b3**. The local, ignored
-`esphome/secrets.yaml` must provide:
+The toolchain is pinned to ESPHome **2026.11.2** in `requirements.txt`. Copy
+`secrets.example.yaml` to `secrets.yaml` (ignored by git). It must provide:
 
 - `thread_tlv`: the full operational dataset from the existing HA Thread network
 - `doorbell_api_encryption_key`: retain the existing device's native API key
 - `doorbell_ota_password`: retain the existing OTA password
+- `lora_keyfob_<name>`: one identity per keyfob (see LoRa below)
 
-The public test dataset in `.github/workflows/secrets-ci.yaml` is only for CI.
+The public test dataset in `.github/ci/secrets.yaml` is only for CI.
 Never use it on your real network. A placeholder `thread_tlv` fails validation.
 
 Use USB-UART for the initial migration, with physical recovery available:
@@ -103,12 +104,21 @@ C6 on DIO1. It accepts only packets from provisioned keyfobs (XTEA CBC-MAC, roll
 NVS). Add each fob as
 `lora_keyfob_<name>: "<id>:<key>"` in `secrets.yaml` (from `remote/firmware/tools/provision.py`).
 Fit R25 (0R): the Wio-SX1262 needs RF_SW high to receive (about 30 dB otherwise).
-The hardware's existing GPIO12/13 USB-Serial-JTAG and GPIO4/5 strapping warnings
+The hardware's existing GPIO12/13 USB-Serial-JTAG and GPIO4/5/15 strapping warnings
 are expected.
 
-## Host regression test
+## Host tests
+
+From the repository root (CI runs the same):
 
 ```bash
 g++ -std=c++17 -Wall -Wextra -Werror -I. tests/test_bell_wakeup.cpp -o /tmp/bell-wakeup-test
 /tmp/bell-wakeup-test
+g++ -std=c++17 -Wall -Wextra -Werror -Iesphome/components/lora_link \
+  esphome/components/lora_link/test/lora_auth_test.cpp -o /tmp/lora-auth-test
+/tmp/lora-auth-test
 ```
+
+The LoRa vectors come from `remote/firmware/tools/provision.py vector`, so the
+base, the keyfob firmware and the provisioning tool are checked against one
+reference.

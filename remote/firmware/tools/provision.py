@@ -151,9 +151,10 @@ def flash(tool: str, words: dict[int, int]) -> None:
             sys.exit("Flashing failed:\n" + log)
 
 
-def image(ident: dict, limit: int, protect: bool) -> dict[int, int]:
-    subprocess.run(["make", "-s", "-C", str(FW)], check=True)
-    words = read_hex(HEX)
+def image(ident: dict, limit: int, protect: bool, hex_path: str | None = None) -> dict[int, int]:
+    if hex_path is None:
+        subprocess.run(["make", "-s", "-C", str(FW)], check=True)
+    words = read_hex(Path(hex_path) if hex_path else HEX)
     if any(HEF_PROV <= w < 0x800 for w in words):
         sys.exit("Firmware overlaps the HEF area")
     prov = [PROV_MAGIC, *bytes.fromhex(ident["id"]), *bytes.fromhex(ident["key"])]
@@ -177,7 +178,7 @@ def cmd_new(a) -> None:
     if path.exists():
         sys.exit(f"{path} exists; use 'flash --keyfile {path}' to reflash it")
     ident = {"name": name, "id": dev_id.lower(), "key": secrets.token_hex(16), "protected": a.protect}
-    words = image(ident, 0, a.protect)
+    words = image(ident, 0, a.protect, a.hex)
     KEYS.mkdir(exist_ok=True)
     path.write_text(json.dumps(ident, indent=2) + "\n")
     os.chmod(path, 0o600)
@@ -198,7 +199,7 @@ def cmd_flash(a) -> None:
             sys.exit("Device does not hold this identity (or is code-protected); pass --counter N "
                      "with N above the last counter the base accepted")
         limit = journal_limit(dev) or 0
-    flash(a.tool, image(ident, limit, a.protect or ident.get("protected", False)))
+    flash(a.tool, image(ident, limit, a.protect or ident.get("protected", False), a.hex))
     print(f"Reflashed '{ident['name']}' (id {ident['id']}), counter resumes at {limit}")
 
 
@@ -219,6 +220,7 @@ def cmd_vector(_a) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--tool", default="PK5", help="IPE tool id without -TP prefix (PK5, PK4, ...)")
+    p.add_argument("--hex", help="use this firmware hex (e.g. from a GitHub release) instead of building")
     sub = p.add_subparsers(dest="cmd", required=True)
     n = sub.add_parser("new", help="generate a new identity and flash it")
     n.add_argument("name")
