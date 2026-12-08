@@ -27,7 +27,7 @@ Battery-powered ESPHome doorbell hardware and firmware centered on the current R
 | U9 | ESP32-C6-MINI-1 | Main MCU |
 | U10 | ISL23315 | Digipot for charger control |
 
-The base board already includes an SX126x receive path and that remains part of the intended design, even though the remote side is still unfinished.
+The base receives authenticated LoRa packets from the keyfob (`remote/`). Fit R25 (0R), or the Wio-SX1262 receive path stays switched off.
 
 ## Repository Layout
 
@@ -51,7 +51,7 @@ Implemented custom components:
 - `doorbell_controller`: charger control, supply sensing, direct bell mute and light-sleep GPIO wake
 - `max17260`: fuel gauge driver with POR handling and learned-parameter persistence
 
-Radio support uses ESPHome's built-in `sx126x` component rather than a custom RF stack.
+- `lora_link`: duty-cycled, authenticated LoRa receiver on top of ESPHome's built-in `sx126x`
 
 ## Build
 

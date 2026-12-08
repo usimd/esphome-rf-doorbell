@@ -148,7 +148,7 @@ external_components:
   - source:
       type: local
       path: components
-    components: [max17260, doorbell_controller]
+    components: [max17260, doorbell_controller, lora_link]
 
 i2c:
   sda: GPIO13
@@ -162,11 +162,21 @@ spi:
 
 sx126x:
   id: lora_transceiver
-  cs_pin: GPIO18
-  rst_pin: GPIO23
-  dio1_pin: GPIO3
-  busy_pin: GPIO22
-  frequency: 868000000
+  # Hold CS/RST through light sleep; a floating CS/RST knocks the radio out of RX duty cycle.
+  cs_pin:
+    number: GPIO18
+    hold_state: true
+  rst_pin:
+    number: GPIO23
+    hold_state: true
+  dio1_pin:
+    number: GPIO3
+    allow_other_uses: true
+  busy_pin:
+    number: GPIO22
+    allow_other_uses: true
+  # PHY must match the keyfob (remote/firmware/src/sx1276.c)
+  frequency: 868300000
   hw_version: sx1262
   modulation: LORA
   pa_power: 14
@@ -174,32 +184,40 @@ sx126x:
   tcxo_voltage: 1_8V
   tcxo_delay: 5ms
   bandwidth: 125_0kHz
-  spreading_factor: 7
+  spreading_factor: 9
   coding_rate: CR_4_5
   crc_enable: true
   sync_value: [0x14, 0x24]
-  preamble_size: 8
+  preamble_size: 136
   rx_start: false
-  on_packet:
-    then:
-      - logger.log:
-          format: "LoRa packet received: RSSI=%.1f dBm, SNR=%.1f dB"
-          args: ['rssi', 'snr']
-      - if:
-          condition:
-            lambda: 'return x.size() >= 1 && x[0] == 0x01;'
-          then:
-            - switch.turn_on: door_opener
-            - homeassistant.action:
-                service: notify.notify
-                data:
-                  title: "Doorbell"
-                  message: "Door opened via LoRa remote"
-      - if:
-          condition:
-            lambda: 'return x.size() >= 1 && x[0] == 0x10;'
-          then:
-            - script.execute: handle_doorbell_press
+
+lora_link:
+  id: lora_rx
+  sx126x_id: lora_transceiver
+  dio1_pin:
+    number: GPIO3
+    allow_other_uses: true
+  busy_pin:
+    number: GPIO22
+    allow_other_uses: true
+  # Wio-SX1262 RF_SW via R25 (fit 0R): high = receive
+  rxen_pin:
+    number: GPIO15
+    hold_state: true
+  devices:
+    - name: dev1
+      identity: !secret lora_keyfob_dev1
+  on_command:
+    - if:
+        condition:
+          lambda: 'return command == 0x01;'
+        then:
+          - switch.turn_on: door_opener
+          - homeassistant.action:
+              service: notify.notify
+              data:
+                title: "Doorbell"
+                message: !lambda 'return "Door opened by keyfob " + device;'
 
 doorbell_controller:
   id: charger_controller
@@ -319,19 +337,6 @@ switch:
       - delay: 5s
       - switch.turn_off: door_opener
 
-  - platform: template
-    name: "LoRa Pairing Mode"
-    id: lora_pairing_mode
-    icon: "mdi:link-plus"
-    optimistic: true
-    restore_mode: RESTORE_DEFAULT_OFF
-    on_turn_on:
-      - logger.log: "LoRa pairing mode enabled"
-      - delay: 60s
-      - switch.turn_off: lora_pairing_mode
-    on_turn_off:
-      - logger.log: "LoRa pairing mode disabled"
-
 text_sensor:
   - platform: version
     name: "ESPHome Version"
@@ -447,7 +452,9 @@ button:
     on_press:
       - lambda: |-
           const std::vector<uint8_t> packet{0xFF, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07};
+          id(lora_rx).prepare_tx();
           const auto result = id(lora_transceiver).transmit_packet(packet);
+          id(lora_rx).rearm();
           if (result == esphome::sx126x::SX126xError::NONE) {
             ESP_LOGI("lora_test", "LoRa test packet transmitted (%u bytes)", static_cast<unsigned>(packet.size()));
           } else if (result == esphome::sx126x::SX126xError::TIMEOUT) {

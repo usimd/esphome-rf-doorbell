@@ -98,7 +98,11 @@ after verifying I2C (MAX17260/ISL23315), ADC and SPI (SX1262) across light sleep
 GPIO5 and GPIO14 keep their output state through upstream ESPHome's tickless-idle
 GPIO setup; they no longer use custom deep-sleep holds.
 
-LoRa remains configured with RX disabled, as before. No RF wake path is added.
+LoRa: `lora_link` keeps the SX1262 in RX duty cycle (37 ms every 480 ms) and wakes the
+C6 on DIO1. It accepts only packets from provisioned keyfobs (XTEA CBC-MAC, rolling counter in
+NVS). Add each fob as
+`lora_keyfob_<name>: "<id>:<key>"` in `secrets.yaml` (from `remote/firmware/tools/provision.py`).
+Fit R25 (0R): the Wio-SX1262 needs RF_SW high to receive (about 30 dB otherwise).
 The hardware's existing GPIO12/13 USB-Serial-JTAG and GPIO4/5 strapping warnings
 are expected.
 
