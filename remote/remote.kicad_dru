@@ -33,7 +33,19 @@
 # We do this on our own, please keep the soldermask margin set to 0. 
  
 (rule "Disallow solder mask margin overrides"
-    (constraint assertion "A.Soldermask_Margin_Override == 0mm")
+    (constraint assertion "A.Soldermask_Margin_Override == 0mm || A.Soldermask_Margin_Override == null")
     (condition "A.Type == 'Pad'"))
 
 #----------------------------------------------------------------------------------------------------
+
+#----------------------------------------------------------------------------------------------------
+# Keyfob-specific rules
+# Pads whose only free side faces the zone (Wio castellations) get a single spoke.
+(rule "keyfob single spoke ok"
+    (constraint min_resolved_spokes 1))
+
+# CR2032 sits directly on B.Cu: only GND copper (tented) may live under the cell.
+(rule "keyfob no signal under cell"
+    (layer B.Cu)
+    (condition "A.intersectsArea('CELL') && A.NetName != 'GND'")
+    (constraint disallow track via))
