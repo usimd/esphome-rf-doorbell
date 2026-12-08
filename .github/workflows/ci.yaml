@@ -27,6 +27,11 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -I. tests/test_bell_wakeup.cpp -o /tmp/bell-wakeup-test
           /tmp/bell-wakeup-test
 
+      - name: Test LoRa packet authentication
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -Iesphome/components/lora_link esphome/components/lora_link/test/lora_auth_test.cpp -o /tmp/lora-auth-test
+          /tmp/lora-auth-test
+
       - name: Run ESPHome build
         working-directory: esphome
         run: |
