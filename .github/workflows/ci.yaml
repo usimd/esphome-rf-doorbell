@@ -15,10 +15,10 @@ concurrency:
 
 env:
   XC8_VERSION: '3.10'
-  # Microchip device family pack for the PIC12LF1552. "latest" resolves from the
-  # pack index; the resolved version is logged and shipped with the release.
+  # Microchip device family pack for the PIC12LF1552, pinned for reproducible
+  # release builds. "latest" resolves the newest version from the pack index.
   DFP_NAME: PIC12-16F1xxx_DFP
-  DFP_VERSION: latest
+  DFP_VERSION: '1.10.270'
 
 jobs:
   host-tests:
