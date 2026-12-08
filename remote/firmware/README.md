@@ -1,7 +1,7 @@
 # Keyfob firmware
 
 PIC12LF1552 firmware for the LoRa keyfob. It sleeps (< 1 µA) until SW1 is pressed, then sends one authenticated packet to the doorbell base and sleeps again.
-Protocol, PHY settings and base requirements: [`docs/superpowers/specs/2026-12-08-lora-link-protocol-design.md`](../../docs/superpowers/specs/2026-12-08-lora-link-protocol-design.md).
+Packet: header, ID, counter, command, VDD, 8-byte XTEA CBC-MAC (19 bytes). The base (`esphome/components/lora_link`) accepts only known IDs with a valid MAC and a rising counter.
 
 ## Requirements
 

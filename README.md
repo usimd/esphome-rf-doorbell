@@ -11,7 +11,7 @@ Battery-powered ESPHome doorbell hardware and firmware centered on the current R
 - `base/` is the active hardware target.
 - `esphome/doorbell.yaml` is the active firmware target.
 - Rev3 uses ESP32-C6, LTC4079, ISL23315, MAX17260, and ESPHome's built-in `sx126x` support.
-- `remote/` is intentionally kept as unfinished WIP hardware. It is not a supported production target.
+- `remote/` is the single-button LoRa keyfob that opens the door via the base: PIC12LF1552 + RFM95W, CR2032, 3D-printed case.
 
 ## Rev3 Hardware Summary
 
@@ -37,7 +37,7 @@ datasheets/              Datasheets and hardware notes used during development
 esphome/                 Active ESPHome firmware
 esphome/components/      Custom ESPHome components
 lib/                     Project KiCad footprints and symbols
-remote/                  Unfinished remote hardware kept as WIP
+remote/                  LoRa keyfob: KiCad project, firmware, enclosure
 ```
 
 ## Firmware
@@ -66,7 +66,7 @@ The configuration expects `esphome/secrets.yaml` to exist locally.
 - Legacy firmware and custom components are removed from the supported path.
 - The active Rev3 ESPHome config compiles successfully.
 - CI builds the Rev3 firmware and the base KiCad project.
-- `remote/` remains a hardware placeholder for future work and still contains legacy symbols/footprints inside that WIP design.
+- The keyfob is built and opens the door; see [remote/README.md](remote/README.md).
 
 ## Notes
 

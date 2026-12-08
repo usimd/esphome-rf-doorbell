@@ -1,15 +1,14 @@
-# Keyfob remote (WIP)
+# Keyfob remote
 
 Single-button LoRa keyfob that triggers the door buzzer on the doorbell base.
-Design spec: `docs/superpowers/specs/2026-11-19-keyfob-remote-design.md`.
 Firmware and provisioning: `firmware/README.md`.
 
 ## PCB
 
 `remote.kicad_sch` / `remote.kicad_pcb`: 2-layer, 22 × 44 mm, AISLER rules. PIC12LF1552 with an RFM95W-868S2R (SX1276), CR2032 holder on the bottom, U.FL J2 for the Molex 211140 FPC antenna, J1 ICSP pogo pads at the keyring end.
-Radio: see `docs/superpowers/specs/2026-12-08-lora-link-protocol-design.md`.
+Radio: 868.3 MHz LoRa, SF9, BW125, +10 dBm, shared with the base.
 
-v1 boards need rework: BT1 − tab wired to GND, R4 VDD jumpered to C1, D1 cathode toward SW1, JP1 bridged. The layout has the footprint and VDD routing fixed for v2.
+Assembly: D1's cathode (pad 1) faces SW1 (the bar on the LY Q976 is not the cathode); JP1 must be bridged so SW1 reaches RA3.
 
 ## Enclosure
 
