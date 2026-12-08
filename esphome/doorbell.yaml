@@ -1,5 +1,5 @@
 # ESP32-C6 intercom: always-connected Thread SED with automatic light sleep.
-# Requires ESPHome 2026.11.0b3 (see requirements.txt).
+# Requires ESPHome 2026.11.2 (see requirements.txt).
 substitutions:
   # After an accepted bell press, poll fast for a short window so HA users and
   # automations can open the door without waiting out a long (e.g. nightly) poll.
@@ -9,7 +9,11 @@ substitutions:
 esphome:
   name: esphome-rf-doorbell
   friendly_name: Doorbell
-  min_version: 2026.11.0b3
+  min_version: 2026.11.2
+  # Repository release version; the release workflow checks it against the tag.
+  project:
+    name: usimd.esphome-rf-doorbell
+    version: 0.1.0
   # Components only poll once per second unless woken: the bell/alert GPIO
   # interrupts, API sockets and the scheduler all wake the loop immediately.
   loop_interval: 1000ms

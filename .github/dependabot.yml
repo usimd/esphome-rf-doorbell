@@ -1,0 +1,17 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: pip
+    directory: /esphome
+    schedule:
+      interval: weekly
+    # ESPHome updates change firmware behaviour; review each one on hardware.
+    groups:
+      esphome:
+        patterns: ['esphome']

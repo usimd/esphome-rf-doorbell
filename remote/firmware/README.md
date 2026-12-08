@@ -13,8 +13,15 @@ Packet: header, ID, counter, command, VDD, 8-byte XTEA CBC-MAC (19 bytes). The b
 
 ```sh
 make          # build/keyfob.hex
-make test     # C packet/MAC code against the Python reference
+make test     # C packet/MAC code against the Python reference (no XC8 needed)
 ```
+
+CI builds the firmware with XC8 3.10 via
+[usimd/setup-xc-action](https://github.com/usimd/setup-xc-action) and the
+latest PIC12-16F1xxx DFP, and attaches `keyfob-firmware-<version>.hex` to each
+release. To provision with a release hex instead of building locally, pass it
+before the command: `tools/provision.py --hex keyfob-firmware-v0.1.0.hex new <name>`.
+The release hex carries no identity; `provision.py` adds ID, key and counter.
 
 ## Provision a keyfob
 

@@ -1,0 +1,75 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check version and changelog
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag matches CHANGELOG.md and doorbell.yaml
+        run: python3 .github/ci/release_notes.py "$GITHUB_REF_NAME"
+
+  build:
+    needs: check
+    uses: ./.github/workflows/ci.yaml
+
+  release:
+    name: Publish GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      - name: Package assets
+        env:
+          V: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist stage
+          python3 .github/ci/release_notes.py "$V" > dist/NOTES.md
+
+          # Keyfob firmware: provision with remote/firmware/tools/provision.py --hex
+          cp artifacts/keyfob-firmware/keyfob.hex "dist/keyfob-firmware-$V.hex"
+          cp artifacts/keyfob-firmware/BUILDINFO.txt "dist/keyfob-firmware-$V.buildinfo.txt"
+
+          # Fabrication data per board
+          for b in base remote; do
+            (cd "artifacts/pcb-$b" && zip -q -r "$GITHUB_WORKSPACE/dist/pcb-$b-$V.zip" .)
+          done
+
+          # Keyfob enclosure print files and FreeCAD source
+          mkdir -p "stage/enclosure-$V"
+          cp remote/enclosure/*.stl remote/remote.FCStd "stage/enclosure-$V/"
+          (cd stage && zip -q -r "../dist/keyfob-enclosure-$V.zip" "enclosure-$V")
+
+          # ESPHome configuration and custom components (build with your own secrets.yaml)
+          mkdir -p "stage/esphome-$V"
+          cp -r esphome/doorbell.yaml esphome/requirements.txt esphome/secrets.example.yaml \
+                esphome/README.md esphome/components "stage/esphome-$V/"
+          (cd stage && zip -q -r "../dist/esphome-config-$V.zip" "esphome-$V")
+
+          (cd dist && sha256sum *.hex *.zip *.txt > SHA256SUMS)
+          ls -la dist
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ github.ref_name }}
+        run: |
+          prerelease=""
+          case "$V" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$V" $prerelease --verify-tag \
+            --title "$V" --notes-file dist/NOTES.md \
+            dist/*.hex dist/*.zip dist/*.txt dist/SHA256SUMS
