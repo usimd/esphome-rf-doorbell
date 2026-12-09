@@ -140,6 +140,14 @@ void main(void)
     uint8_t ok = rf_init() & prov_load();
     journal_scan();
 
+    // Programmer holds RA3 (MCLR/VPP) low while powering: arm only after release.
+    sleep_until(MASK_BTN, 0);
+    while (!PIN_BTN) {
+        SLEEP();
+        NOP();
+        IOCAF = 0;
+    }
+
     for (;;) {
         if (!ok) {
             sleep_until(0, 0);

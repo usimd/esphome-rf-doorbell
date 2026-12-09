@@ -30,6 +30,7 @@ void hef_row_write(uint16_t addr, const uint8_t data[HEF_ROW_SIZE])
     PMCON1bits.FREE = 1;
     PMCON1bits.WREN = 1;
     unlock_and_go();
+    PMCON1bits.FREE = 0;
     PMCON1bits.LWLO = 1;
     for (uint8_t i = 0; i < HEF_ROW_SIZE; i++) {
         PMADRL = (uint8_t)(addr + i);
