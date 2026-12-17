@@ -13,7 +13,7 @@ From the repository root:
 .venv/bin/esphome compile esphome/doorbell.yaml
 ```
 
-The toolchain is pinned to ESPHome **2026.11.0b3**. The local, ignored
+The toolchain is pinned to ESPHome **2026.12.0**. The local, ignored
 `esphome/secrets.yaml` must provide:
 
 - `thread_tlv`: the full operational dataset from the existing HA Thread network

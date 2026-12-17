@@ -35,7 +35,6 @@ static constexpr uint16_t IRQ_CRC_ERR = 1 << 6;
 static constexpr uint16_t IRQ_TIMEOUT = 1 << 9;
 static constexpr uint16_t IRQ_DIO1 = IRQ_RX_DONE | IRQ_HEADER_ERR | IRQ_CRC_ERR | IRQ_TIMEOUT;
 static constexpr uint16_t IRQ_MASK = IRQ_DIO1 | IRQ_PREAMBLE | IRQ_HEADER_VALID;
-static constexpr uint32_t BUSY_TIMEOUT_MS = 20;
 static constexpr uint32_t REARM_INTERVAL_MS = 60000;
 // VDD from the fob's 8-bit FVR (1.024 V) reading against VDD.
 static constexpr float FVR_SCALE = 1.024f * 256.0f;
@@ -49,7 +48,8 @@ void LoraLink::setup() {
     this->mark_failed(LOG_STR("sx126x failed"));
     return;
   }
-  this->busy_pin_->setup();
+  this->bus_.get_busy_pin()->setup();
+  this->bus_.setup();
   if (this->rxen_pin_ != nullptr)
     this->rxen_pin_->setup();
   for (auto &d : this->devices_) {
@@ -89,37 +89,24 @@ void LoraLink::enable_wakeup_() {
 #endif
 }
 
-void LoraLink::wait_busy_() {
-  uint32_t start = millis();
-  while (this->busy_pin_->digital_read()) {
-    if (millis() - start > BUSY_TIMEOUT_MS) {
-      this->status_set_warning(LOG_STR("Radio busy timeout"));
-      return;
-    }
-  }
-}
-
 void LoraLink::command_(uint8_t opcode, const uint8_t *data, size_t len) {
-  this->radio_->enable();
-  this->wait_busy_();
-  this->radio_->transfer_byte(opcode);
-  for (size_t i = 0; i < len; i++)
-    this->radio_->transfer_byte(data[i]);
-  this->radio_->disable();
+  const uint8_t header[] = {opcode};
+  this->bus_.begin();
+  this->bus_.write(header, {data, len});
+  if (!this->bus_.ok())
+    this->status_set_warning(LOG_STR("Radio busy timeout"));
 }
 
 void LoraLink::read_(uint8_t opcode, uint8_t *out, size_t len) {
-  this->radio_->enable();
-  this->wait_busy_();
-  this->radio_->transfer_byte(opcode);
-  this->radio_->transfer_byte(0x00);  // status
-  for (size_t i = 0; i < len; i++)
-    out[i] = this->radio_->transfer_byte(0x00);
-  this->radio_->disable();
+  const uint8_t header[] = {opcode, 0x00};  // status
+  this->bus_.begin();
+  this->bus_.read(header, {out, len});
+  if (!this->bus_.ok())
+    this->status_set_warning(LOG_STR("Radio busy timeout"));
 }
 
 uint16_t LoraLink::irq_status_() {
-  uint8_t buf[2];
+  uint8_t buf[2]{};
   this->read_(OPCODE_GET_IRQ_STATUS, buf, sizeof buf);
   return (buf[0] << 8) | buf[1];
 }
@@ -130,7 +117,7 @@ void LoraLink::log_noise_floor_() {
   delay(NOISE_SETTLE_MS);
   float sum = 0, max = -200;
   for (int i = 0; i < NOISE_SAMPLES; i++) {
-    uint8_t raw;
+    uint8_t raw = 0;
     this->read_(OPCODE_GET_RSSI_INST, &raw, 1);
     float dbm = raw / -2.0f;
     sum += dbm;
@@ -161,6 +148,7 @@ void LoraLink::rearm() {
     this->command_(OPCODE_SET_RX_DUTY_CYCLE, buf, sizeof buf);
   }
   this->last_arm_ = millis();
+  this->rearm_pending_ = false;
   this->enable_wakeup_();
 }
 
@@ -171,6 +159,10 @@ void LoraLink::prepare_tx() {
 }
 
 void LoraLink::loop() {
+  if (this->rearm_pending_) {
+    this->rearm();
+    return;
+  }
   if (this->dio1_pin_->digital_read()) {
     uint16_t irq = this->irq_status_();
     ESP_LOGI(TAG, "DIO1: IRQ 0x%04X%s%s%s", irq, irq & IRQ_HEADER_ERR ? " header-error" : "",
@@ -191,7 +183,8 @@ void LoraLink::loop() {
   this->enable_wakeup_();
 }
 
-void LoraLink::on_packet(const std::vector<uint8_t> &packet, float rssi, float snr) {
+void LoraLink::on_packet(std::span<const uint8_t> packet, float rssi, float snr) {
+  this->rearm_pending_ = true;
   Packet p;
   if (!parse(packet.data(), packet.size(), p)) {
     ESP_LOGW(TAG, "Dropped %u-byte packet (not protocol v%u)", unsigned(packet.size()), PROTOCOL_VERSION);
@@ -228,7 +221,8 @@ void LoraLink::dump_config() {
     ESP_LOGCONFIG(TAG, "  RX window: %.1f ms, sleep: %.1f ms", this->rx_ticks_ * 0.015625f,
                   this->sleep_ticks_ * 0.015625f);
   }
-  LOG_PIN("  BUSY Pin: ", this->busy_pin_);
+  LOG_PIN("  CS Pin: ", this->bus_.get_cs_pin());
+  LOG_PIN("  BUSY Pin: ", this->bus_.get_busy_pin());
   LOG_PIN("  DIO1 Pin: ", this->dio1_pin_);
   LOG_PIN("  RXEN Pin: ", this->rxen_pin_);
   for (auto &d : this->devices_)
