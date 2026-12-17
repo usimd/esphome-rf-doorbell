@@ -2,11 +2,11 @@ import re
 
 from esphome import automation, pins
 import esphome.codegen as cg
-from esphome.components import sx126x
+from esphome.components import spi, sx126x
 import esphome.config_validation as cv
-from esphome.const import CONF_BUSY_PIN, CONF_ID, CONF_NAME, CONF_TRIGGER_ID
+from esphome.const import CONF_BUSY_PIN, CONF_CS_PIN, CONF_ID, CONF_NAME, CONF_SPI_ID, CONF_TRIGGER_ID
 
-DEPENDENCIES = ["sx126x"]
+DEPENDENCIES = ["spi", "sx126x"]
 
 CONF_SX126X_ID = "sx126x_id"
 CONF_DIO1_PIN = "dio1_pin"
@@ -47,6 +47,9 @@ CONFIG_SCHEMA = cv.Schema(
     {
         cv.GenerateID(): cv.declare_id(LoraLink),
         cv.GenerateID(CONF_SX126X_ID): cv.use_id(sx126x.SX126x),
+        cv.GenerateID(CONF_SPI_ID): cv.use_id(spi.SPIComponent),
+        # Same CS as sx126x, with allow_other_uses on both
+        cv.Required(CONF_CS_PIN): pins.gpio_output_pin_schema,
         cv.Required(CONF_BUSY_PIN): pins.gpio_input_pin_schema,
         cv.Required(CONF_DIO1_PIN): pins.internal_gpio_input_pin_schema,
         # Antenna switch receive enable (Wio-SX1262 RF_SW); DIO2 handles TX.
@@ -68,6 +71,8 @@ async def to_code(config):
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)
     cg.add(var.set_radio(await cg.get_variable(config[CONF_SX126X_ID])))
+    cg.add(var.set_spi_parent(await cg.get_variable(config[CONF_SPI_ID])))
+    cg.add(var.set_cs_pin(await cg.gpio_pin_expression(config[CONF_CS_PIN])))
     cg.add(var.set_busy_pin(await cg.gpio_pin_expression(config[CONF_BUSY_PIN])))
     cg.add(var.set_dio1_pin(await cg.gpio_pin_expression(config[CONF_DIO1_PIN])))
     if CONF_RXEN_PIN in config:

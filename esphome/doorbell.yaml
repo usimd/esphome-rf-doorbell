@@ -1,5 +1,5 @@
 # ESP32-C6 intercom: always-connected Thread SED with automatic light sleep.
-# Requires ESPHome 2026.11.2 (see requirements.txt).
+# Requires ESPHome 2026.12.0 (see requirements.txt).
 substitutions:
   # After an accepted bell press, poll fast for a short window so HA users and
   # automations can open the door without waiting out a long (e.g. nightly) poll.
@@ -9,7 +9,7 @@ substitutions:
 esphome:
   name: esphome-rf-doorbell
   friendly_name: Doorbell
-  min_version: 2026.11.2
+  min_version: 2026.12.0
   # Repository release version; the release workflow checks it against the tag.
   project:
     name: usimd.esphome-rf-doorbell
@@ -170,6 +170,7 @@ sx126x:
   cs_pin:
     number: GPIO18
     hold_state: true
+    allow_other_uses: true
   rst_pin:
     number: GPIO23
     hold_state: true
@@ -198,6 +199,10 @@ sx126x:
 lora_link:
   id: lora_rx
   sx126x_id: lora_transceiver
+  cs_pin:
+    number: GPIO18
+    hold_state: true
+    allow_other_uses: true
   dio1_pin:
     number: GPIO3
     allow_other_uses: true
@@ -459,9 +464,9 @@ button:
           id(lora_rx).prepare_tx();
           const auto result = id(lora_transceiver).transmit_packet(packet);
           id(lora_rx).rearm();
-          if (result == esphome::sx126x::SX126xError::NONE) {
+          if (result == esphome::sx126x::SX126xError::SX126X_ERROR_NONE) {
             ESP_LOGI("lora_test", "LoRa test packet transmitted (%u bytes)", static_cast<unsigned>(packet.size()));
-          } else if (result == esphome::sx126x::SX126xError::TIMEOUT) {
+          } else if (result == esphome::sx126x::SX126xError::SX126X_ERROR_TIMEOUT) {
             ESP_LOGE("lora_test", "LoRa test packet transmit timed out");
           } else {
             ESP_LOGE("lora_test", "LoRa test packet transmit rejected: invalid params");
