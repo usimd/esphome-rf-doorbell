@@ -8,6 +8,11 @@ separately in the KiCad projects.
 
 ## [Unreleased]
 
+### Changed
+
+- Firmware: require ESPHome 2026.12.0; `lora_link` drives the SX1262 through its
+  own SPI device (new `cs_pin`) since `sx126x` no longer exposes raw SPI.
+
 ## [0.1.0] - unreleased
 
 First tagged release.
